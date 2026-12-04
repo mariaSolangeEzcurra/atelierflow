@@ -77,6 +77,21 @@ pub fn presupuestar(p: Pedido, total: u64) -> (r: Option<Pedido>)
     }
 }
 
+// R8: devuelve (atrasado, por vencer)
+pub fn plazo(e: Estado, hoy: u32, entrega: u32) -> (r: (bool, bool))
+    ensures
+        r.0 == atrasado(e, hoy, entrega),
+        r.1 == por_vencer(e, hoy, entrega),
+{
+    let esta_abierto = match e {
+        Estado::Entregado | Estado::Cancelado => false,
+        _ => true,
+    };
+    let tarde = esta_abierto && hoy > entrega;
+    let pronto = esta_abierto && hoy <= entrega && entrega - hoy <= 7;
+    (tarde, pronto)
+}
+
 fn main() {}
 
 }

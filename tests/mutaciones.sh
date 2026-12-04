@@ -27,3 +27,6 @@ mutar "M5 no suma el pago"      's/pagado: p.pagado + monto }/pagado: p.pagado }
 mutar "M6 cambia presupuesto con pagos" 's/p.pagado == 0 \&\& total > 0/total > 0/'
 mutar "M7 no guarda el total"   's/total: total,/total: p.total,/'
 mutar "M8 se borra R3 en codigo y regla" 's/Estado::Entregado => p.pagado == p.total,/Estado::Entregado => true,/' '/b == Estado::Entregado ==> p.pagado == p.total/d'
+mutar "M9 atraso desde el mismo dia" 's/hoy > entrega;/hoy >= entrega;/'
+mutar "M10 aviso con 8 dias"           's/entrega - hoy <= 7;/entrega - hoy <= 8;/'
+mutar "M11 cerrados cuentan atraso"    's/Estado::Entregado | Estado::Cancelado => false/Estado::Cancelado => false/'

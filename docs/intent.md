@@ -16,6 +16,7 @@ Cualquier estado antes de Entregado -> Cancelado
 - R5: Un pedido en Pruebas puede volver a Confección.
 - R6: Se puede cancelar en cualquier momento antes de la entrega.
 - R7: Un pedido Entregado o Cancelado ya no cambia de estado.
+- R8: Todo pedido nuevo tiene fecha de entrega. Está atrasado desde el día siguiente a esa fecha; está por vencer si faltan 7 días o menos. Los pedidos Entregados o Cancelados no cuentan. Los pedidos anteriores a R8 quedan sin fecha.
 
 ## Decisiones de la autora
 | Pregunta | Decisión |

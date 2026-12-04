@@ -16,6 +16,8 @@
 | T2 Pagos simultaneos | Probado | t2 |
 | T3 La API usa el nucleo | Probado | t3 |
 | T4 Interfaz | Probado a mano | Recorrido del caso de estudio |
+| R8 Atrasado y por vencer | Demostrado (Verus) | plazo |
+| T6 Fecha de hoy y conversion de fechas | Probado | t6 |
 
 Lo demostrado se refiere a las funciones del nucleo, no a la aplicacion completa.
 Limitaciones: sin inicio de sesion ni roles; no hay devoluciones de dinero.

@@ -57,6 +57,19 @@ pub open spec fn pedido_valido(p: Pedido) -> bool {
     &&& p.estado == Estado::Entregado ==> p.pagado == p.total
 }
 
+// R8: las fechas son numeros de dia consecutivos
+pub open spec fn abierto(e: Estado) -> bool {
+    e != Estado::Entregado && e != Estado::Cancelado
+}
+
+pub open spec fn atrasado(e: Estado, hoy: u32, entrega: u32) -> bool {
+    abierto(e) && hoy > entrega
+}
+
+pub open spec fn por_vencer(e: Estado, hoy: u32, entrega: u32) -> bool {
+    abierto(e) && hoy <= entrega && entrega - hoy <= 7
+}
+
 fn main() {}
 
 }

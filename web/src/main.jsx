@@ -124,7 +124,8 @@ function FormularioPedido({ cerrar, recargar }) {
   const [nuevo, setNuevo] = useState({
     clienta: '',
     telefono: '',
-    vestido: ''
+    vestido: '',
+    fecha_entrega: ''
   })
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
@@ -171,6 +172,12 @@ function FormularioPedido({ cerrar, recargar }) {
           Diseño del vestido
           <input name="vestido" required placeholder="Ej. Vestido de novia corte princesa"
             value={nuevo.vestido} onChange={cambiar} />
+        </label>
+
+        <label>
+          Fecha de entrega
+          <input name="fecha_entrega" type="date" required
+            value={nuevo.fecha_entrega} onChange={cambiar} />
         </label>
 
         {error && <p className="mensaje-error">{error}</p>}
@@ -299,14 +306,14 @@ function DetallePedido({ pedido, cerrar, recargar }) {
                 <div>
                   <small>Tiempo restante</small>
                   <strong>
-                    {dias === null ? 'Fecha pendiente' :
+                    {cerrado ? 'Pedido cerrado' : dias === null ? 'Fecha pendiente' :
                       dias < 0 ? `Retrasado ${Math.abs(dias)} días` :
                       dias === 0 ? '¡Entrega hoy!' : `${dias} días`}
                   </strong>
                 </div>
               </div>
             </div>
-            {dias !== null && dias < 0 && (
+            {pedido.atrasado && (
               <p className="mensaje-error">Este pedido ya superó su fecha de entrega.</p>
             )}
           </div>
@@ -444,7 +451,7 @@ function TarjetaVestido({ pedido, abrir }) {
           <div className="entrega-mini">
             <small>Entrega</small>
             <strong>
-              {dias === null ? 'Sin fecha' :
+              {['Entregado', 'Cancelado'].includes(pedido.estado) ? 'Cerrado' : dias === null ? 'Sin fecha' :
                 dias < 0 ? `${Math.abs(dias)} días de retraso` :
                 dias === 0 ? 'Hoy' : `${dias} días`}
             </strong>
@@ -460,6 +467,10 @@ function TarjetaVestido({ pedido, abrir }) {
     </article>
   )
 }
+
+const coincide = (p, f) =>
+  f === 'Todos' || p.estado === f ||
+  (f === 'Atrasados' && p.atrasado) || (f === 'Por vencer' && p.por_vencer)
 
 function App() {
   const [pedidos, setPedidos] = useState([])
@@ -495,20 +506,14 @@ function App() {
   }, [pedidos])
 
   const activos = pedidos.filter(p => !['Entregado', 'Cancelado'].includes(p.estado))
-  const retrasados = activos.filter(p => {
-    const d = diasRestantes(p.fecha_entrega || p.fechaEntrega)
-    return d !== null && d < 0
-  })
-  const proximos = activos.filter(p => {
-    const d = diasRestantes(p.fecha_entrega || p.fechaEntrega)
-    return d !== null && d >= 0 && d <= 7
-  })
+  const retrasados = pedidos.filter(p => p.atrasado)
+  const proximos = pedidos.filter(p => p.por_vencer)
   const pendientes = pedidos.reduce((s, p) =>
     s + Math.max(0, Number(p.total || 0) - Number(p.pagado || 0)), 0)
 
   const filtrados = useMemo(() => {
     return pedidos.filter(p => {
-      const coincideEstado = filtro === 'Todos' || p.estado === filtro
+      const coincideEstado = coincide(p, filtro)
       const texto = `${p.clienta} ${p.vestido} ${p.telefono || ''} ${p.id}`.toLowerCase()
       return coincideEstado && texto.includes(busqueda.toLowerCase())
     })
@@ -574,20 +579,21 @@ function App() {
           </div>
           <select value={filtro} onChange={(e) => setFiltro(e.target.value)}>
             <option value="Todos">Todas las etapas</option>
+            <option value="Atrasados">Atrasados</option>
+            <option value="Por vencer">Por vencer</option>
             {ETAPAS.map(e => <option key={e} value={e}>{e}</option>)}
             <option value="Cancelado">Cancelado</option>
           </select>
         </div>
 
         <div className="filtros-etapa">
-          {['Todos', ...ETAPAS, 'Cancelado'].map(estado => (
+          {['Todos', 'Atrasados', 'Por vencer', ...ETAPAS, 'Cancelado'].map(estado => (
             <button key={estado}
               className={filtro === estado ? 'filtro-activo' : ''}
               onClick={() => setFiltro(estado)}>
               {estado}
               <span>
-                {estado === 'Todos' ? pedidos.length :
-                  pedidos.filter(p => p.estado === estado).length}
+                {pedidos.filter(p => coincide(p, estado)).length}
               </span>
             </button>
           ))}

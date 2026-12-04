@@ -1,21 +1,20 @@
 warning: function `main` is never used
-  --> src/../../core/pedido.rs:80:4
+  --> src/../../core/pedido.rs:95:4
    |
-80 | fn main() {}
+95 | fn main() {}
    |    ^^^^
    |
    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 warning: function `main` is never used
-  --> src/../../core/../spec/pedido_spec.rs:60:4
+  --> src/../../core/../spec/pedido_spec.rs:73:4
    |
-60 | fn main() {}
+73 | fn main() {}
    |    ^^^^
 
-   Compiling atelierflow v0.1.0 (/workspaces/atelierflow/server)
 warning: `atelierflow` (lib) generated 2 warnings
 warning: `atelierflow` (lib test) generated 2 warnings (2 duplicates)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.65s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
      Running unittests src/lib.rs (target/debug/build/atelierflow/48173a61e3e9615e/out/atelierflow-48173a61e3e9615e)
 
 running 0 tests
@@ -30,12 +29,13 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
      Running tests/frontera.rs (target/debug/build/atelierflow/da4879c9dd029baa/out/frontera-da4879c9dd029baa)
 
-running 3 tests
+running 4 tests
 test t1_lo_guardado_se_lee_igual ... ok
 test t3_la_api_respeta_las_reglas ... ok
+test t6_atrasos_segun_la_fecha_de_hoy ... ok
 test t2_pagos_simultaneos_no_superan_el_total ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 
    Doc-tests atelierflow
 

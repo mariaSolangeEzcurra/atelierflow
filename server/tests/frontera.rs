@@ -20,7 +20,7 @@ async fn post(app: &Router, ruta: &str, cuerpo: Value) -> u16 {
 #[test]
 fn t1_lo_guardado_se_lee_igual() {
     let ruta = temporal("t1");
-    let id = db::crear(&db::abrir(&ruta).unwrap(), "Ana", "999", "Novia").unwrap().id;
+    let id = db::crear(&db::abrir(&ruta).unwrap(), "Ana", "999", "Novia", "2030-01-01").unwrap().id;
     let f = db::leer(&db::abrir(&ruta).unwrap(), id).unwrap();
     assert_eq!((f.clienta.as_str(), f.estado.as_str(), f.total, f.pagado), ("Ana", "Solicitado", 0, 0));
 }
@@ -29,7 +29,7 @@ fn t1_lo_guardado_se_lee_igual() {
 fn t2_pagos_simultaneos_no_superan_el_total() {
     let ruta = temporal("t2");
     let c = db::abrir(&ruta).unwrap();
-    let id = db::crear(&c, "Ana", "999", "Novia").unwrap().id;
+    let id = db::crear(&c, "Ana", "999", "Novia", "2030-01-01").unwrap().id;
     c.execute("UPDATE pedidos SET estado='Presupuesto', total=1000 WHERE id=?1", [id]).unwrap();
     let hilos: Vec<_> = (0..20)
         .map(|_| {
@@ -48,7 +48,7 @@ fn t2_pagos_simultaneos_no_superan_el_total() {
 #[tokio::test]
 async fn t3_la_api_respeta_las_reglas() {
     let app = api::rutas(db::abrir(":memory:").unwrap());
-    let nuevo = json!({"clienta": "Ana", "telefono": "999", "vestido": "Novia"});
+    let nuevo = json!({"clienta": "Ana", "telefono": "999", "vestido": "Novia", "fecha_entrega": "2030-01-01"});
     assert_eq!(post(&app, "/api/pedidos", nuevo).await, 200);
     let avanzar = "/api/pedidos/1/avanzar";
     let pagar = "/api/pedidos/1/pagar";
@@ -73,4 +73,19 @@ async fn t3_la_api_respeta_las_reglas() {
     assert_eq!(post(&app, avanzar, ir("Entregado")).await, 200);
     assert_eq!(post(&app, avanzar, ir("Cancelado")).await, 409); // R7
     assert_eq!(post(&app, "/api/pedidos/99/pagar", monto(1)).await, 404);
+}
+
+#[test]
+fn t6_atrasos_segun_la_fecha_de_hoy() {
+    let c = db::abrir(":memory:").unwrap();
+    let hoy: String = c.query_row("SELECT date('now', '-5 hours')", [], |r| r.get(0)).unwrap();
+    let ver = |fecha: &str| {
+        let f = db::crear(&c, "Ana", "999", "Novia", fecha).unwrap();
+        (f.atrasado, f.por_vencer)
+    };
+    assert_eq!(ver("2020-01-01"), (true, false));
+    assert_eq!(ver(&hoy), (false, true));
+    assert_eq!(ver("2099-01-01"), (false, false));
+    assert!(!db::fecha_valida(&c, "2026-02-30").unwrap());
+    assert!(!db::fecha_valida(&c, "manana").unwrap());
 }

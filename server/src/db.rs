@@ -1,4 +1,4 @@
-use crate::nucleo::{Estado, Pedido};
+use crate::nucleo::{self, Estado, Pedido};
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde::Serialize;
 
@@ -27,6 +27,9 @@ pub struct Fila {
     pub estado: String,
     pub total: u64,
     pub pagado: u64,
+    pub fecha_entrega: Option<String>,
+    pub atrasado: bool,
+    pub por_vencer: bool,
 }
 
 pub fn abrir(ruta: &str) -> rusqlite::Result<Connection> {
@@ -43,23 +46,45 @@ pub fn abrir(ruta: &str) -> rusqlite::Result<Connection> {
             pagado INTEGER NOT NULL CHECK (pagado >= 0 AND pagado <= total)
         );",
     )?;
+    if c.prepare("SELECT fecha_entrega FROM pedidos LIMIT 1").is_err() {
+        c.execute_batch("ALTER TABLE pedidos ADD COLUMN fecha_entrega TEXT;")?;
+    }
     Ok(c)
 }
 
+pub fn fecha_valida(c: &Connection, fecha: &str) -> rusqlite::Result<bool> {
+    c.query_row("SELECT IFNULL(date(?1) = ?1, 0)", [fecha], |r| r.get(0))
+}
+
 pub fn leer(c: &Connection, id: i64) -> rusqlite::Result<Fila> {
+    // T6: la fecha de hoy (Peru) sale del reloj del sistema
     c.query_row(
-        "SELECT id, clienta, telefono, vestido, estado, total, pagado
+        "SELECT id, clienta, telefono, vestido, estado, total, pagado, fecha_entrega,
+                CAST(julianday(fecha_entrega) AS INTEGER),
+                CAST(julianday(date('now', '-5 hours')) AS INTEGER)
          FROM pedidos WHERE id = ?1",
         [id],
-        |r| Ok(Fila {
-            id: r.get(0)?,
-            clienta: r.get(1)?,
-            telefono: r.get(2)?,
-            vestido: r.get(3)?,
-            estado: r.get(4)?,
-            total: r.get::<_, i64>(5)? as u64,
-            pagado: r.get::<_, i64>(6)? as u64,
-        }),
+        |r| {
+            let estado: String = r.get(4)?;
+            let dia: Option<u32> = r.get(8)?;
+            let hoy: u32 = r.get(9)?;
+            let (atrasado, por_vencer) = match (estado_de(&estado), dia) {
+                (Some(e), Some(dia)) => nucleo::plazo(e, hoy, dia),
+                _ => (false, false),
+            };
+            Ok(Fila {
+                id: r.get(0)?,
+                clienta: r.get(1)?,
+                telefono: r.get(2)?,
+                vestido: r.get(3)?,
+                estado,
+                total: r.get::<_, i64>(5)? as u64,
+                pagado: r.get::<_, i64>(6)? as u64,
+                fecha_entrega: r.get(7)?,
+                atrasado,
+                por_vencer,
+            })
+        },
     )
 }
 
@@ -69,11 +94,11 @@ pub fn listar(c: &Connection) -> rusqlite::Result<Vec<Fila>> {
     ids.into_iter().map(|id| leer(c, id)).collect()
 }
 
-pub fn crear(c: &Connection, clienta: &str, telefono: &str, vestido: &str) -> rusqlite::Result<Fila> {
+pub fn crear(c: &Connection, clienta: &str, telefono: &str, vestido: &str, fecha: &str) -> rusqlite::Result<Fila> {
     c.execute(
-        "INSERT INTO pedidos (clienta, telefono, vestido, estado, total, pagado)
-         VALUES (?1, ?2, ?3, 'Solicitado', 0, 0)",
-        params![clienta, telefono, vestido],
+        "INSERT INTO pedidos (clienta, telefono, vestido, estado, total, pagado, fecha_entrega)
+         VALUES (?1, ?2, ?3, 'Solicitado', 0, 0, ?4)",
+        params![clienta, telefono, vestido, fecha],
     )?;
     leer(c, c.last_insert_rowid())
 }

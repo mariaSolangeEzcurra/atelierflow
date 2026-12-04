@@ -11,7 +11,7 @@ type Respuesta = Result<Json<db::Fila>, Error>;
 const MAXIMO: u64 = 100_000_000_000;
 
 #[derive(Deserialize)]
-struct Nuevo { clienta: String, telefono: String, vestido: String }
+struct Nuevo { clienta: String, telefono: String, vestido: String, fecha_entrega: String }
 #[derive(Deserialize)]
 struct Cambio { estado: String }
 #[derive(Deserialize)]
@@ -42,7 +42,10 @@ async fn crear(State(b): State<Base>, Json(n): Json<Nuevo>) -> Respuesta {
         return Err(error(StatusCode::BAD_REQUEST, "Complete todos los datos"));
     }
     let c = b.lock().unwrap();
-    db::crear(&c, n.clienta.trim(), n.telefono.trim(), n.vestido.trim())
+    if !db::fecha_valida(&c, &n.fecha_entrega).map_err(|e| traducir(e.into()))? {
+        return Err(error(StatusCode::BAD_REQUEST, "Fecha de entrega no valida"));
+    }
+    db::crear(&c, n.clienta.trim(), n.telefono.trim(), n.vestido.trim(), &n.fecha_entrega)
         .map(Json)
         .map_err(|e| traducir(e.into()))
 }
