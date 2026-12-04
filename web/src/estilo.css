@@ -1,0 +1,11 @@
+body { font-family: system-ui, sans-serif; background: #faf6f4; color: #2d2430; }
+main { max-width: 960px; margin: 0 auto; padding: 16px; }
+h1 { color: #7b2d5b; font-family: Georgia, serif; }
+input, button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #d8c9d1; }
+button { background: #7b2d5b; color: white; cursor: pointer; }
+button.cancelar { background: white; color: #8a2b2b; }
+form, .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+section { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+article { background: white; border: 1px solid #eadde3; border-radius: 12px; padding: 16px; }
+h3 span { float: right; background: #f3e3ec; border-radius: 99px; padding: 2px 10px; font-size: .8rem; }
+[role=alert] { color: #8a2b2b; background: #fbeaea; padding: 8px; border-radius: 8px; }

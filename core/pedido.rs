@@ -1,6 +1,6 @@
 #[path = "../spec/pedido_spec.rs"]
 mod pedido_spec;
-use pedido_spec::*;
+pub use pedido_spec::*;
 use vstd::prelude::*;
 
 verus! {

@@ -1,0 +1,13 @@
+[package]
+name = "atelierflow"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+serde_json = "1"
+tower-http = { version = "0.6", features = ["fs"] }
+vstd = "=0.0.0-2026-11-29-0413"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
