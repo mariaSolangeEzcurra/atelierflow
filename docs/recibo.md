@@ -21,6 +21,9 @@
 | R9, R10 Historial y anulacion unica | Probado | t2, t7 |
 | R11, R12 Cuando se puede anular | Demostrado (Verus) | anular |
 | R13 Versiones de medidas | Probado | t8 |
+| R14, R15, R16 Reglas de stock y reserva | Demostrado (Verus) | ingresar, reservar, consumir, liberar |
+| R16 por pedido, R17, S7, S8 | Probado | t9 |
+| R18, R19 Stock bajo y catalogo | Probado | t9 |
 
 Lo demostrado se refiere a las funciones del nucleo, no a la aplicacion completa.
 Limitaciones: sin inicio de sesion ni roles; no hay devoluciones de dinero.

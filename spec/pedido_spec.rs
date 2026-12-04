@@ -78,6 +78,25 @@ pub open spec fn anulacion_permitida(p: Pedido, monto: u64) -> bool {
          || p.estado == Estado::Terminado) ==> 2 * (p.pagado - monto) >= p.total
 }
 
+// R14 a R16: materiales
+#[derive(Clone, Copy)]
+pub struct Material { pub stock: u64, pub reservado: u64 }
+
+pub open spec fn material_valido(m: Material) -> bool { m.reservado <= m.stock }
+
+pub open spec fn ingreso_permitido(m: Material, n: u64) -> bool {
+    n > 0 && m.stock + n <= u64::MAX
+}
+pub open spec fn reserva_permitida(m: Material, n: u64) -> bool {
+    n > 0 && m.reservado + n <= m.stock
+}
+pub open spec fn consumo_permitido(m: Material, n: u64) -> bool {
+    0 < n && n <= m.reservado && n <= m.stock
+}
+pub open spec fn liberacion_permitida(m: Material, n: u64) -> bool {
+    0 < n && n <= m.reservado
+}
+
 fn main() {}
 
 }

@@ -15,7 +15,7 @@ jobs:
       - name: Mutaciones
         run: |
           R=$PWD bash tests/mutaciones.sh | tee /tmp/m.txt
-          test "$(grep -c 'RECHAZADO (correcto)' /tmp/m.txt)" -eq 14
+          test "$(grep -c 'RECHAZADO (correcto)' /tmp/m.txt)" -eq 18
       - name: Pruebas
         run: cd server && cargo test
       - name: Interfaz

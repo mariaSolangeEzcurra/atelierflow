@@ -22,6 +22,16 @@ Cualquier estado antes de Entregado -> Cancelado
 - R11: No se anula en pedidos Entregados o Cancelados.
 - R12: Desde Confeccion no se anula si quedaria menos del 50 % pagado.
 - R13: Cada cambio de medidas crea una version nueva; no se editan ni borran.
+- R14: Lo reservado nunca supera el stock.
+- R15: Solo se reserva lo disponible.
+- R16: Solo se consume o libera lo reservado.
+- R17: Al cancelar un pedido se libera lo que tenga reservado.
+- R18: Aviso de stock bajo cuando lo disponible llega al minimo.
+- R19: Catalogo de modelos con nombre, tipo, tela y enlace de foto.
+- S6: Cantidades enteras (centimetros o unidades).
+- S7: Solo se mueve material en pedidos abiertos.
+- S8: Al entregar, lo reservado sin consumir vuelve al stock.
+- S9: La foto es un enlace.
 
 ## Decisiones de la autora
 | Pregunta | Decisión |

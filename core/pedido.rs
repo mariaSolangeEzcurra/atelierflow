@@ -120,6 +120,59 @@ pub fn anular(p: Pedido, monto: u64) -> (r: Option<Pedido>)
     }
 }
 
+// R14 a R16
+pub fn ingresar(m: Material, n: u64) -> (r: Option<Material>)
+    ensures
+        r.is_some() <==> ingreso_permitido(m, n),
+        r.is_some() ==> r.unwrap().stock == m.stock + n && r.unwrap().reservado == m.reservado,
+        material_valido(m) && r.is_some() ==> material_valido(r.unwrap()),
+{
+    if n > 0 && m.stock <= u64::MAX - n {
+        Some(Material { stock: m.stock + n, reservado: m.reservado })
+    } else {
+        None
+    }
+}
+
+pub fn reservar(m: Material, n: u64) -> (r: Option<Material>)
+    ensures
+        r.is_some() <==> reserva_permitida(m, n),
+        r.is_some() ==> r.unwrap().reservado == m.reservado + n && r.unwrap().stock == m.stock,
+        material_valido(m) && r.is_some() ==> material_valido(r.unwrap()),
+{
+    if n > 0 && m.reservado <= m.stock && n <= m.stock - m.reservado {
+        Some(Material { stock: m.stock, reservado: m.reservado + n })
+    } else {
+        None
+    }
+}
+
+pub fn consumir(m: Material, n: u64) -> (r: Option<Material>)
+    ensures
+        r.is_some() <==> consumo_permitido(m, n),
+        r.is_some() ==> r.unwrap().stock == m.stock - n && r.unwrap().reservado == m.reservado - n,
+        material_valido(m) && r.is_some() ==> material_valido(r.unwrap()),
+{
+    if n > 0 && n <= m.reservado && n <= m.stock {
+        Some(Material { stock: m.stock - n, reservado: m.reservado - n })
+    } else {
+        None
+    }
+}
+
+pub fn liberar(m: Material, n: u64) -> (r: Option<Material>)
+    ensures
+        r.is_some() <==> liberacion_permitida(m, n),
+        r.is_some() ==> r.unwrap().reservado == m.reservado - n && r.unwrap().stock == m.stock,
+        material_valido(m) && r.is_some() ==> material_valido(r.unwrap()),
+{
+    if n > 0 && n <= m.reservado {
+        Some(Material { reservado: m.reservado - n, stock: m.stock })
+    } else {
+        None
+    }
+}
+
 fn main() {}
 
 }

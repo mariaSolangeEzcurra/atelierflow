@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './estilo.css'
+import { Inventario, Catalogo } from './Inventario.jsx'
 
 const ETAPAS = [
   'Solicitado', 'Diseno', 'Medidas', 'Presupuesto',
@@ -520,6 +521,7 @@ function App() {
   const [pedidos, setPedidos] = useState([])
   const [error, setError] = useState('')
   const [cargando, setCargando] = useState(true)
+  const [vista, setVista] = useState('Pedidos')
   const [filtro, setFiltro] = useState('Todos')
   const [busqueda, setBusqueda] = useState('')
   const [modalNuevo, setModalNuevo] = useState(false)
@@ -585,6 +587,14 @@ function App() {
         </div>
       </header>
 
+      <nav className="filtros-etapa">
+        {['Pedidos', 'Inventario', 'Catálogo'].map(v => (
+          <button key={v} className={vista === v ? 'filtro-activo' : ''} onClick={() => setVista(v)}>{v}</button>
+        ))}
+      </nav>
+      {vista === 'Inventario' && <Inventario pedidos={pedidos} />}
+      {vista === 'Catálogo' && <Catalogo />}
+      {vista === 'Pedidos' && (<>
       <section className="bienvenida">
         <div>
           <span className="etiqueta-superior">PANEL DE CONTROL</span>
@@ -664,6 +674,8 @@ function App() {
           </div>
         )}
       </section>
+
+      </>)}
 
       <footer className="footer">
         <span>AtelierFlow</span>

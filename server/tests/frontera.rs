@@ -123,3 +123,31 @@ fn t8_las_medidas_anteriores_se_conservan() {
     let f = db::agregar_medidas(&c, id, &medida(92.0)).ok().unwrap();
     assert_eq!(f.medidas.iter().map(|m| m.busto).collect::<Vec<_>>(), vec![92.0, 90.0]);
 }
+
+#[tokio::test]
+async fn t9_inventario_y_catalogo() {
+    let ruta = temporal("t9");
+    let app = api::rutas(db::abrir(&ruta).unwrap());
+    let c = db::abrir(&ruta).unwrap();
+    let pedido = json!({"clienta": "Ana", "telefono": "999", "vestido": "Novia", "fecha_entrega": "2030-01-01"});
+    post(&app, "/api/pedidos", pedido).await;
+    post(&app, "/api/materiales", json!({"nombre": "Encaje", "unidad": "cm", "minimo": 100})).await;
+    post(&app, "/api/materiales/1/ingresar", json!({"cantidad": 500})).await;
+    let mover = |accion: &str, n: u64| json!({"pedido_id": 1, "accion": accion, "cantidad": n});
+    let ruta_m = "/api/materiales/1/reserva";
+    assert_eq!(post(&app, ruta_m, mover("reservar", 501)).await, 409); // R15
+    assert_eq!(post(&app, ruta_m, mover("reservar", 450)).await, 200);
+    assert!(atelierflow::inventario::leer(&c, 1).unwrap().bajo); // R18
+    assert_eq!(post(&app, ruta_m, mover("consumir", 451)).await, 409); // R16
+    assert_eq!(post(&app, ruta_m, mover("consumir", 200)).await, 200);
+    post(&app, "/api/pedidos/1/avanzar", json!({"estado": "Cancelado"})).await; // R17
+    let m = atelierflow::inventario::leer(&c, 1).unwrap();
+    assert_eq!((m.stock, m.reservado), (300, 0));
+    assert_eq!(post(&app, ruta_m, mover("reservar", 1)).await, 409); // S7
+
+    let mut modelo = json!({"nombre": "Sirena", "tipo": "Novia", "tela": "Satin", "foto": "javascript:x"});
+    assert_eq!(post(&app, "/api/modelos", modelo.clone()).await, 400);
+    modelo["foto"] = json!("");
+    assert_eq!(post(&app, "/api/modelos", modelo).await, 200); // R19
+    assert_eq!(atelierflow::inventario::modelos(&c).unwrap().len(), 1);
+}

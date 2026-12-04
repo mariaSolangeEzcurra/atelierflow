@@ -88,6 +88,7 @@ pub fn abrir(ruta: &str) -> rusqlite::Result<Connection> {
             notas TEXT NOT NULL
         );",
     )?;
+    crate::inventario::crear_tablas(&c)?;
     Ok(c)
 }
 
@@ -207,6 +208,9 @@ pub fn aplicar(
     let actual = estado_actual(&leer(&tx, id)?)?;
     let nuevo = operacion(actual).ok_or(Fallo::Rechazado)?;
     guardar(&tx, id, nuevo)?;
+    if matches!(nuevo.estado, Estado::Entregado | Estado::Cancelado) {
+        crate::inventario::liberar_pedido(&tx, id)?;
+    }
     let fila = leer(&tx, id)?;
     tx.commit()?;
     Ok(fila)

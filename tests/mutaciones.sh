@@ -33,3 +33,7 @@ mutar "M11 cerrados cuentan atraso"    's/Estado::Entregado | Estado::Cancelado 
 mutar "M12 anular sin respetar el 50%" 's/resto >= p.total || resto >= p.total - resto,/true,/'
 mutar "M13 anular en pedidos cerrados"  's/Estado::Cancelado | Estado::Entregado => false/Estado::Cancelado => false/'
 mutar "M14 anular no descuenta"         's/pagado: resto }/pagado: p.pagado }/'
+mutar "M15 ingreso no suma"            's/stock: m.stock + n,/stock: m.stock,/'
+mutar "M16 reserva mas de lo libre"    's/n <= m.stock - m.reservado/n <= m.stock/'
+mutar "M17 consumo no descuenta stock" 's/stock: m.stock - n,/stock: m.stock,/'
+mutar "M18 liberar no libera"          's/reservado: m.reservado - n, stock: m.stock/reservado: m.reservado, stock: m.stock/'
