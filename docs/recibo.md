@@ -28,6 +28,11 @@
 | R21 Terminado y pagado solo se entrega | Demostrado (Verus) | avanzar, anular, permite_material |
 | R22 Pedido cerrado de solo lectura | Demostrado (Verus) | avanzar, pagar, anular, permisos |
 | R20 a R22 aplicadas en la API | Probado | t10 |
+| R23 Citas sin cruce por persona | Demostrado (Verus) | cita_libre |
+| R24 Cita cancelada libera el horario | Probado | t11 |
+| R25, R26 Permisos por rol | Demostrado (Verus) | autorizado |
+| R27 Reportes y montos protegidos en la API | Probado | t11 |
+| T7 Claves y sesiones; T8 ruta a permiso | Probado | t11 |
 
 Lo demostrado se refiere a las funciones del nucleo, no a la aplicacion completa.
 Limitaciones: sin inicio de sesion ni roles; no hay devoluciones de dinero.

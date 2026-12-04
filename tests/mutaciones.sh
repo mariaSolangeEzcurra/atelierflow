@@ -41,3 +41,6 @@ mutar "M19 cancelar un pedido pagado"   's/Estado::Terminado => p.pagado != p.to
 mutar "M20 anular en Terminado"         's/Estado::Terminado | Estado::Cancelado | Estado::Entregado => false/Estado::Cancelado | Estado::Entregado => false/'
 mutar "M21 medidas durante Confeccion"  's/Estado::Medidas | Estado::Presupuesto | Estado::Pruebas => true/Estado::Medidas | Estado::Presupuesto | Estado::Pruebas | Estado::Confeccion => true/'
 mutar "M22 material en Terminado"       's/Estado::Cancelado | Estado::Terminado | Estado::Entregado => false/Estado::Cancelado | Estado::Entregado => false/'
+mutar "M23 permite citas cruzadas"      's/if distancia < 60 {/if distancia < 30 {/'
+mutar "M24 asesora ve reportes"         's/Permiso::VerReportes | Permiso::GestionarUsuarios => false/Permiso::GestionarUsuarios => false/'
+mutar "M25 costurera ve dinero"         's/Permiso::Avances => true,/Permiso::Avances | Permiso::VerDinero => true,/'

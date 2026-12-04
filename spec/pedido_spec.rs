@@ -110,6 +110,28 @@ pub open spec fn material_permitido(e: Estado) -> bool {
     e != Estado::Terminado && e != Estado::Entregado && e != Estado::Cancelado
 }
 
+// R23: citas de 60 minutos (inicio en minutos)
+pub open spec fn cruza(a: u64, b: u64) -> bool { a - b < 60 && b - a < 60 }
+
+// R25, R26: roles y permisos
+#[derive(Clone, Copy)]
+pub enum Rol { Administradora, Asesora, Costurera }
+
+#[derive(Clone, Copy)]
+pub enum Permiso {
+    Consultar, Pedidos, VerDinero, Medidas, Materiales, Catalogo,
+    Citas, Asignar, Avances, VerReportes, GestionarUsuarios,
+}
+
+pub open spec fn permitido(r: Rol, a: Permiso) -> bool {
+    match r {
+        Rol::Administradora => true,
+        Rol::Asesora => a != Permiso::VerReportes && a != Permiso::GestionarUsuarios,
+        Rol::Costurera => a == Permiso::Consultar || a == Permiso::Medidas
+            || a == Permiso::Materiales || a == Permiso::Avances,
+    }
+}
+
 fn main() {}
 
 }

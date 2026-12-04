@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './estilo.css'
+import { Acceso, Citas, Taller, Usuarios, Reportes } from './Equipo.jsx'
 import { Inventario, Catalogo, Modal, Campo, Vacio, Chips, Encabezado, useLista, useAccion } from './Inventario.jsx'
 
 const ETAPAS = ['Solicitado', 'Diseno', 'Medidas', 'Presupuesto', 'Confeccion', 'Pruebas', 'Terminado', 'Entregado']
@@ -78,7 +79,7 @@ function FormularioMonto({ texto, ocupado, enviar }) {
   )
 }
 
-function General({ p, accion }) {
+function General({ p, yo, accion }) {
   const siguientes = SIGUIENTES[p.estado] || []
   const actual = ETAPAS.indexOf(p.estado)
   return (<>
@@ -88,7 +89,7 @@ function General({ p, accion }) {
         <li key={e} className={i < actual ? 'hecha' : i === actual ? 'actual' : ''}><i /><small>{ver(e)}</small></li>
       ))}
     </ol>
-    {cerrado(p) ? <p className="suave">Pedido cerrado: solo lectura.</p> : (<>
+    {!yo.pedidos ? null : cerrado(p) ? <p className="suave">Pedido cerrado: solo lectura.</p> : (<>
       <h4>Siguiente acción</h4>
       {p.estado === 'Presupuesto' && <p className="suave">Para confeccionar se necesita al menos el 50 % pagado.</p>}
       {p.estado === 'Terminado' && !completo(p) && <p className="suave">Para entregar debe estar pagado por completo.</p>}
@@ -193,12 +194,13 @@ function Historial({ p }) {
   </>)
 }
 
-function Entrega({ p }) {
+function Entrega({ p, yo }) {
   const situacion = p.estado === 'Entregado' ? 'Entregado a la clienta'
     : p.estado === 'Cancelado' ? 'Pedido cancelado'
+    : !yo.dinero ? (p.estado === 'Terminado' ? 'Terminado' : 'Pendiente')
     : completo(p) ? 'Listo para entregar' : 'Pendiente'
   return (<>
-    <Datos items={[['Fecha programada', fecha(p.fecha_entrega)], ['Plazo', plazo(p)[1]], ['Estado de entrega', situacion], ['Saldo pendiente', soles(p.total - p.pagado)]]} />
+    <Datos items={[['Fecha programada', fecha(p.fecha_entrega)], ['Plazo', plazo(p)[1]], ['Estado de entrega', situacion], ...(yo.dinero ? [['Saldo pendiente', soles(p.total - p.pagado)]] : [])]} />
     {p.atrasado && <p className="error">Este pedido superó su fecha de entrega.</p>}
     {cerrado(p) && <p className="nota">Pedido cerrado: no admite cambios.</p>}
   </>)
@@ -206,10 +208,11 @@ function Entrega({ p }) {
 
 const CONTENIDO = { General, Medidas, Dinero, 'Diseño': Diseno, Historial, Entrega }
 
-function Expediente({ p, cerrar, recargar }) {
+function Expediente({ p, yo, cerrar, recargar }) {
   const [pestana, setPestana] = useState('General')
   const accion = useAccion(recargar)
   const Contenido = CONTENIDO[pestana]
+  const pestanas = [...PESTANAS.filter(([t]) => yo.dinero || t !== 'Dinero'), ['Taller', 'Taller']]
   return (
     <Modal titulo={'Expediente de ' + p.clienta} cerrar={cerrar} grande>
       <header className="expediente">
@@ -223,21 +226,23 @@ function Expediente({ p, cerrar, recargar }) {
         </div>
         <Barra titulo="Avance" valor={PROGRESO[p.estado]} />
       </header>
-      <Chips opciones={PESTANAS} activa={pestana} elegir={setPestana} />
+      <Chips opciones={pestanas} activa={pestana} elegir={setPestana} />
       {accion.error && <p className="error" role="alert">{accion.error}</p>}
-      <div className="panel-pestana"><Contenido p={p} accion={accion} /></div>
+      <div className="panel-pestana">
+        {pestana === 'Taller' ? <Taller p={p} yo={yo} /> : <Contenido p={p} yo={yo} accion={accion} />}
+      </div>
     </Modal>
   )
 }
 
-function Tarjeta({ p, abrir }) {
+function Tarjeta({ p, conDinero, abrir }) {
   return (
     <button type="button" className={'tarjeta pedido ' + plazo(p)[0]} onClick={abrir}>
       <span className="fila-entre"><small>#{p.id}</small><span className={'insignia estado-' + p.estado}>{ver(p.estado)}</span></span>
       <strong className="titulo">{p.vestido}</strong>
       <span className="suave">{p.clienta}</span>
       <Barra titulo="Avance" valor={PROGRESO[p.estado]} />
-      <span className="fila-entre"><Plazo p={p} /><span>Saldo <strong>{soles(p.total - p.pagado)}</strong></span></span>
+      <span className="fila-entre"><Plazo p={p} />{conDinero && <span>Saldo <strong>{soles(p.total - p.pagado)}</strong></span>}</span>
     </button>
   )
 }
@@ -271,7 +276,7 @@ const coincide = (p, f) => f === 'Todos' || p.estado === f ||
   (f === 'Atrasados' && p.atrasado) || (f === 'Por vencer' && p.por_vencer)
 const FILTROS = ['Todos', 'Atrasados', 'Por vencer', ...ETAPAS, 'Cancelado'].map((e) => [e, ver(e)])
 
-function Pedidos({ pedidos, error, cargando, abrir, crear }) {
+function Pedidos({ pedidos, yo, error, cargando, abrir, crear }) {
   const [filtro, setFiltro] = useState('Todos')
   const [texto, setTexto] = useState('')
   const activos = pedidos.filter((p) => !cerrado(p))
@@ -291,24 +296,24 @@ function Pedidos({ pedidos, error, cargando, abrir, crear }) {
       <p>Acompaña cada confección desde el primer boceto hasta la entrega.</p>
     </section>
     <section className="indicadores">
-      {indicadores.map(([t, v, c]) => <div className={'tarjeta ' + c} key={t}><small>{t}</small><strong>{v}</strong></div>)}
+      {indicadores.filter(([t]) => yo.dinero || t !== 'Saldo por cobrar').map(([t, v, c]) => <div className={'tarjeta ' + c} key={t}><small>{t}</small><strong>{v}</strong></div>)}
     </section>
     <section>
       <Encabezado sobre="TU ATELIER" titulo="Pedidos" texto={`${pedidos.length} registrados`}>
-        <button type="button" className="boton" onClick={crear}>+ Nuevo pedido</button>
+        {yo.pedidos && <button type="button" className="boton" onClick={crear}>+ Nuevo pedido</button>}
       </Encabezado>
       <input className="buscador" type="search" placeholder="Buscar por clienta, vestido o código…" aria-label="Buscar pedido"
         value={texto} onChange={(e) => setTexto(e.target.value)} />
       <Chips opciones={FILTROS} activa={filtro} elegir={setFiltro} contar={(f) => pedidos.filter((p) => coincide(p, f)).length} />
       {error && <p className="error" role="alert">{error}</p>}
       {cargando ? <Vacio>Cargando…</Vacio> : visibles.length === 0 ? <Vacio>No hay pedidos para mostrar.</Vacio> : (
-        <div className="rejilla">{visibles.map((p) => <Tarjeta key={p.id} p={p} abrir={() => abrir(p.id)} />)}</div>
+        <div className="rejilla">{visibles.map((p) => <Tarjeta key={p.id} p={p} conDinero={yo.dinero} abrir={() => abrir(p.id)} />)}</div>
       )}
     </section>
   </>)
 }
 
-function App() {
+function Panel({ yo, salir }) {
   const { lista: pedidos, error, cargando, recargar } = useLista('/api/pedidos')
   const [vista, setVista] = useState('Pedidos')
   const [nuevo, setNuevo] = useState(false)
@@ -316,19 +321,37 @@ function App() {
   const seleccionado = pedidos.find((p) => p.id === abierto)
   // Mover material o cancelar cambia datos de otras vistas: se recarga al cambiar de sección
   const ir = (v) => { setVista(v); recargar() }
+  const vistas = ['Pedidos', 'Citas', 'Inventario', 'Catálogo',
+    ...(yo.usuarios ? ['Equipo'] : []), ...(yo.reportes ? ['Reportes'] : [])]
   return (
     <main className="app">
       <header className="barra-superior">
         <div className="marca"><span>A</span><div><h1>AtelierFlow</h1><small>Gestión de alta costura</small></div></div>
-        <Chips opciones={['Pedidos', 'Inventario', 'Catálogo'].map((v) => [v, v])} activa={vista} elegir={ir} />
+        <Chips opciones={vistas.map((v) => [v, v])} activa={vista} elegir={ir} />
+        <div className="fila-entre"><small>{yo.nombre} · {yo.rol}</small><button type="button" className="boton secundario" onClick={salir}>Salir</button></div>
       </header>
-      {vista === 'Pedidos' && <Pedidos pedidos={pedidos} error={error} cargando={cargando} abrir={setAbierto} crear={() => setNuevo(true)} />}
+      {vista === 'Pedidos' && <Pedidos pedidos={pedidos} yo={yo} error={error} cargando={cargando} abrir={setAbierto} crear={() => setNuevo(true)} />}
       {vista === 'Inventario' && <Inventario pedidos={pedidos} />}
-      {vista === 'Catálogo' && <Catalogo />}
+      {vista === 'Catálogo' && <Catalogo puedeCrear={yo.catalogo} />}
+      {vista === 'Citas' && <Citas pedidos={pedidos} yo={yo} />}
+      {vista === 'Equipo' && <Usuarios />}
+      {vista === 'Reportes' && <Reportes />}
       {nuevo && <NuevoPedido cerrar={() => setNuevo(false)} recargar={recargar} />}
-      {seleccionado && <Expediente p={seleccionado} cerrar={() => setAbierto(null)} recargar={recargar} />}
+      {seleccionado && <Expediente p={seleccionado} yo={yo} cerrar={() => setAbierto(null)} recargar={recargar} />}
     </main>
   )
+}
+
+function App() {
+  const { lista: sesion, error, cargando, recargar } = useLista('/api/sesion')
+  if (cargando) return <Vacio>Cargando…</Vacio>
+  if (error) return <p className="error" role="alert">{error}</p>
+  if (!sesion.usuario) return <Acceso instalar={sesion.instalar} listo={recargar} />
+  const salir = async () => {
+    await fetch('/api/salir', { method: 'POST' })
+    await recargar()
+  }
+  return <Panel yo={sesion.usuario} salir={salir} />
 }
 
 createRoot(document.getElementById('root')).render(<App />)

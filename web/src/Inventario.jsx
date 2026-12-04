@@ -201,7 +201,7 @@ function Foto({ m }) {
   return <img className="foto" src={m.foto} alt={m.nombre} onError={() => setFalla(true)} />
 }
 
-export function Catalogo() {
+export function Catalogo({ puedeCrear }) {
   const { lista, error, cargando, recargar } = useLista('/api/modelos')
   const [texto, setTexto] = useState('')
   const [tipo, setTipo] = useState('')
@@ -212,7 +212,7 @@ export function Catalogo() {
   return (
     <section>
       <Encabezado sobre="COLECCIÓN" titulo="Catálogo de vestidos" texto="Modelos que inspiran cada encargo.">
-        <button type="button" className="boton" onClick={() => setNuevo(true)}>+ Nuevo modelo</button>
+        {puedeCrear && <button type="button" className="boton" onClick={() => setNuevo(true)}>+ Nuevo modelo</button>}
       </Encabezado>
       <input className="buscador" type="search" placeholder="Buscar modelo o tela…" aria-label="Buscar modelo"
         value={texto} onChange={(e) => setTexto(e.target.value)} />

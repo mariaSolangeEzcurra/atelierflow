@@ -37,6 +37,12 @@ Cualquier estado antes de Entregado -> Cancelado
 - R22: Un pedido Entregado o Cancelado es de solo lectura.
 - Cambios: R6 (no se cancela si esta Terminado y pagado), R11 (no se anula en Terminado),
   R13 (medidas limitadas por R20) y S7 (no se mueve material en Terminado).
+- R23: Las citas duran 60 minutos y una persona no tiene dos cruzadas.
+- R24: Una cita cancelada libera el horario.
+- R25: La administradora puede todo; la asesora todo salvo reportes y cuentas.
+- R26: La costurera consulta, registra medidas, mueve material y anota avances; no ve montos.
+- R27: Reportes solo para la administradora.
+(R23 a R27: propuestas por el agente, pendientes de revision de la autora.)
 
 ## Decisiones de la autora
 | Pregunta | Decisión |

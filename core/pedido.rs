@@ -197,6 +197,46 @@ pub fn permite_material(e: Estado) -> (r: bool)
     }
 }
 
+// R23: verdadero solo si la nueva cita no se cruza con ninguna
+pub fn cita_libre(ocupadas: &Vec<u64>, inicio: u64) -> (r: bool)
+    ensures
+        r == (forall|i: int| 0 <= i < ocupadas@.len() ==> !cruza(#[trigger] ocupadas@[i], inicio)),
+{
+    let mut k: usize = 0;
+    while k < ocupadas.len()
+        invariant
+            k <= ocupadas@.len(),
+            forall|i: int| 0 <= i < k ==> !cruza(#[trigger] ocupadas@[i], inicio),
+        decreases ocupadas@.len() - k,
+    {
+        let a = ocupadas[k];
+        let distancia = if a >= inicio { a - inicio } else { inicio - a };
+        if distancia < 60 {
+            assert(cruza(ocupadas@[k as int], inicio));
+            return false;
+        }
+        k = k + 1;
+    }
+    true
+}
+
+// R25, R26
+pub fn autorizado(r: Rol, a: Permiso) -> (ok: bool)
+    ensures ok == permitido(r, a),
+{
+    match r {
+        Rol::Administradora => true,
+        Rol::Asesora => match a {
+            Permiso::VerReportes | Permiso::GestionarUsuarios => false,
+            _ => true,
+        },
+        Rol::Costurera => match a {
+            Permiso::Consultar | Permiso::Medidas | Permiso::Materiales | Permiso::Avances => true,
+            _ => false,
+        },
+    }
+}
+
 fn main() {}
 
 }
