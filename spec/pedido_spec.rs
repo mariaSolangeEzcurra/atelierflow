@@ -1,0 +1,62 @@
+use vstd::prelude::*;
+
+verus! {
+
+#[derive(Clone, Copy)]
+pub enum Estado {
+    Solicitado, Diseno, Medidas, Presupuesto,
+    Confeccion, Pruebas, Terminado, Entregado, Cancelado,
+}
+
+#[derive(Clone, Copy)]
+pub struct Pedido { pub estado: Estado, pub total: u64, pub pagado: u64 }
+
+// R1, R5, R6, R7: transiciones permitidas
+pub open spec fn transicion(a: Estado, b: Estado) -> bool {
+    ||| a == Estado::Solicitado && b == Estado::Diseno
+    ||| a == Estado::Diseno && b == Estado::Medidas
+    ||| a == Estado::Medidas && b == Estado::Presupuesto
+    ||| a == Estado::Presupuesto && b == Estado::Confeccion
+    ||| a == Estado::Confeccion && b == Estado::Pruebas
+    ||| a == Estado::Pruebas && b == Estado::Confeccion
+    ||| a == Estado::Pruebas && b == Estado::Terminado
+    ||| a == Estado::Terminado && b == Estado::Entregado
+    ||| b == Estado::Cancelado && a != Estado::Entregado && a != Estado::Cancelado
+}
+
+// R2 y R3: condiciones de dinero para cambiar de estado
+pub open spec fn cambio_permitido(p: Pedido, b: Estado) -> bool {
+    &&& transicion(p.estado, b)
+    &&& b == Estado::Confeccion ==> p.total > 0 && 2 * p.pagado >= p.total
+    &&& b == Estado::Entregado ==> p.pagado == p.total
+}
+
+// R4, S2, S3, S4: cuando se acepta un pago
+pub open spec fn pago_permitido(p: Pedido, monto: u64) -> bool {
+    &&& p.estado != Estado::Solicitado && p.estado != Estado::Diseno
+    &&& p.estado != Estado::Medidas
+    &&& p.estado != Estado::Entregado && p.estado != Estado::Cancelado
+    &&& p.total > 0
+    &&& monto > 0
+    &&& p.pagado + monto <= p.total
+}
+
+// S5: cuando se puede fijar el presupuesto
+pub open spec fn presupuesto_permitido(p: Pedido, total: u64) -> bool {
+    &&& p.estado == Estado::Presupuesto
+    &&& p.pagado == 0
+    &&& total > 0
+}
+
+// Lo que SIEMPRE debe ser cierto en un pedido
+pub open spec fn pedido_valido(p: Pedido) -> bool {
+    &&& p.pagado <= p.total
+    &&& (p.estado == Estado::Confeccion || p.estado == Estado::Pruebas
+         || p.estado == Estado::Terminado || p.estado == Estado::Entregado)
+        ==> p.total > 0 && 2 * p.pagado >= p.total
+    &&& p.estado == Estado::Entregado ==> p.pagado == p.total
+}
+
+fn main() {}
+
+}

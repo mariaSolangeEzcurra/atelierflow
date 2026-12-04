@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+V=~/verus/verus-x86-linux/verus
+R=/workspaces/atelierflow
+
+mutar() {  # nombre, edicion del codigo, edicion de la especificacion (opcional)
+  T=$(mktemp -d); cp -r $R/core $R/spec $T/
+  sed -i "$2" $T/core/pedido.rs
+  [ -n "$3" ] && sed -i "$3" $T/spec/pedido_spec.rs
+  if cmp -s $R/core/pedido.rs $T/core/pedido.rs; then
+    echo "$1: NO SE APLICO"; return
+  fi
+  OUT=$($V $T/core/pedido.rs 2>&1)
+  if echo "$OUT" | grep -qE "verified, [1-9][0-9]* errors"; then
+    echo "$1: RECHAZADO (correcto)"
+  elif echo "$OUT" | grep -q "verified, 0 errors"; then
+    echo "$1: SOBREVIVIO (regla debil)"
+  else
+    echo "$1: NO COMPILO (revisar)"
+  fi
+}
+
+mutar "M1 impide entregar"      's/(Estado::Terminado, Estado::Entregado) => true/(Estado::Terminado, Estado::Entregado) => false/'
+mutar "M2 no cambia el estado"  's/Some(Pedido { estado: b,/Some(Pedido { estado: p.estado,/'
+mutar "M3 entrega con deuda"    's/Estado::Entregado => p.pagado == p.total,/Estado::Entregado => true,/'
+mutar "M4 acepta sobrepago"     's/monto <= p.total - p.pagado/monto <= p.total/'
+mutar "M5 no suma el pago"      's/pagado: p.pagado + monto }/pagado: p.pagado }/'
+mutar "M6 cambia presupuesto con pagos" 's/p.pagado == 0 \&\& total > 0/total > 0/'
+mutar "M7 no guarda el total"   's/total: total,/total: p.total,/'
+mutar "M8 se borra R3 en codigo y regla" 's/Estado::Entregado => p.pagado == p.total,/Estado::Entregado => true,/' '/b == Estado::Entregado ==> p.pagado == p.total/d'

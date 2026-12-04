@@ -1,0 +1,8 @@
+M1 impide entregar: RECHAZADO (correcto)
+M2 no cambia el estado: RECHAZADO (correcto)
+M3 entrega con deuda: RECHAZADO (correcto)
+M4 acepta sobrepago: RECHAZADO (correcto)
+M5 no suma el pago: RECHAZADO (correcto)
+M6 cambia presupuesto con pagos: RECHAZADO (correcto)
+M7 no guarda el total: RECHAZADO (correcto)
+M8 se borra R3 en codigo y regla: RECHAZADO (correcto)

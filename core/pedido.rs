@@ -1,0 +1,82 @@
+#[path = "../spec/pedido_spec.rs"]
+mod pedido_spec;
+use pedido_spec::*;
+use vstd::prelude::*;
+
+verus! {
+
+pub fn avanzar(p: Pedido, b: Estado) -> (r: Option<Pedido>)
+    ensures
+        r.is_some() <==> cambio_permitido(p, b),
+        r.is_some() ==> r.unwrap().estado == b
+            && r.unwrap().total == p.total && r.unwrap().pagado == p.pagado,
+        pedido_valido(p) && r.is_some() ==> pedido_valido(r.unwrap()),
+{
+    let paso = match (p.estado, b) {
+        (Estado::Solicitado, Estado::Diseno) => true,
+        (Estado::Diseno, Estado::Medidas) => true,
+        (Estado::Medidas, Estado::Presupuesto) => true,
+        (Estado::Presupuesto, Estado::Confeccion) => true,
+        (Estado::Confeccion, Estado::Pruebas) => true,
+        (Estado::Pruebas, Estado::Confeccion) => true,
+        (Estado::Pruebas, Estado::Terminado) => true,
+        (Estado::Terminado, Estado::Entregado) => true,
+        (Estado::Entregado, Estado::Cancelado) => false,
+        (Estado::Cancelado, Estado::Cancelado) => false,
+        (_, Estado::Cancelado) => true,
+        _ => false,
+    };
+    let dinero = match b {
+        Estado::Confeccion =>
+            p.total > 0 && (p.pagado >= p.total || p.pagado >= p.total - p.pagado),
+        Estado::Entregado => p.pagado == p.total,
+        _ => true,
+    };
+    if paso && dinero {
+        Some(Pedido { estado: b, total: p.total, pagado: p.pagado })
+    } else {
+        None
+    }
+}
+
+pub fn pagar(p: Pedido, monto: u64) -> (r: Option<Pedido>)
+    ensures
+        r.is_some() <==> pago_permitido(p, monto),
+        r.is_some() ==> r.unwrap().pagado == p.pagado + monto
+            && r.unwrap().total == p.total && r.unwrap().estado == p.estado,
+        pedido_valido(p) && r.is_some() ==> pedido_valido(r.unwrap()),
+{
+    let estado_ok = match p.estado {
+        Estado::Presupuesto | Estado::Confeccion
+        | Estado::Pruebas | Estado::Terminado => true,
+        _ => false,
+    };
+    if estado_ok && p.total > 0 && monto > 0
+        && p.pagado <= p.total && monto <= p.total - p.pagado {
+        Some(Pedido { estado: p.estado, total: p.total, pagado: p.pagado + monto })
+    } else {
+        None
+    }
+}
+
+pub fn presupuestar(p: Pedido, total: u64) -> (r: Option<Pedido>)
+    ensures
+        r.is_some() <==> presupuesto_permitido(p, total),
+        r.is_some() ==> r.unwrap().total == total
+            && r.unwrap().pagado == p.pagado && r.unwrap().estado == p.estado,
+        pedido_valido(p) && r.is_some() ==> pedido_valido(r.unwrap()),
+{
+    let en_presupuesto = match p.estado {
+        Estado::Presupuesto => true,
+        _ => false,
+    };
+    if en_presupuesto && p.pagado == 0 && total > 0 {
+        Some(Pedido { estado: p.estado, total: total, pagado: p.pagado })
+    } else {
+        None
+    }
+}
+
+fn main() {}
+
+}

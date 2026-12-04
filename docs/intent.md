@@ -1,0 +1,37 @@
+# AtelierFlow - Intención (PDD, etapa 1)
+
+## Objetivo
+Controlar el recorrido de un vestido: pedido, pagos, confección y entrega.
+
+## Estados del pedido
+Solicitado -> Diseño -> Medidas -> Presupuesto -> Confección -> Pruebas -> Terminado -> Entregado
+Pruebas -> Confección (ajustes)
+Cualquier estado antes de Entregado -> Cancelado
+
+## Requisitos
+- R1: Los estados solo avanzan por las transiciones indicadas arriba.
+- R2: La confección empieza solo con al menos el 50 % del total pagado.
+- R3: Un pedido nunca se entrega con deuda.
+- R4: Un pago se acepta solo si es mayor que 0 y no supera el saldo.
+- R5: Un pedido en Pruebas puede volver a Confección.
+- R6: Se puede cancelar en cualquier momento antes de la entrega.
+- R7: Un pedido Entregado o Cancelado ya no cambia de estado.
+
+## Decisiones de la autora
+| Pregunta | Decisión |
+|---|---|
+| Adelanto para confeccionar | Al menos 50 % |
+| Entregar con deuda | Nunca |
+| Pago mayor que el saldo | Se rechaza |
+| Volver de Pruebas a Confección | Sí |
+| Límite para cancelar | Antes de la entrega |
+
+## Supuestos (por aprobar)
+- S1: Los montos se guardan en céntimos (enteros).
+- S2: Solo se aceptan pagos desde el estado Presupuesto, con total mayor que 0.
+- S3: Un pedido Cancelado no acepta pagos.
+- S4: Un pedido Entregado no vuelve a modificarse.
+- S5: El total solo se fija en Presupuesto y sin pagos registrados (aprobado).
+
+## Fuera de alcance en esta etapa
+Devoluciones de dinero, inventario, citas, medidas y roles.
