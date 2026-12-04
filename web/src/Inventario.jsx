@@ -80,13 +80,13 @@ export function Chips({ opciones, activa, elegir, contar }) {
 export function Encabezado({ sobre, titulo, texto, children }) {
   return (
     <div className="encabezado">
-      <div><small className="sobre">{sobre}</small><h2>{titulo}</h2><p>{texto}</p></div>
+      <div>{sobre && <small className="sobre">{sobre}</small>}<h2>{titulo}</h2><p>{texto}</p></div>
       {children}
     </div>
   )
 }
 
-function FormularioModal({ titulo, ruta, inicial, preparar, cerrar, recargar, children }) {
+export function FormularioModal({ titulo, ruta, inicial, preparar, cerrar, recargar, children }) {
   const [d, setD] = useState(inicial)
   const { error, ocupado, hacer } = useAccion(recargar)
   const campo = (k) => ({ value: d[k], onChange: (e) => setD({ ...d, [k]: e.target.value }) })
@@ -115,6 +115,7 @@ const NIVEL = { disponible: 'Disponible', bajo: 'Stock bajo', agotado: 'Agotado'
 function Material({ m, abiertos, recargar }) {
   const [cantidad, setCantidad] = useState('')
   const [pedido, setPedido] = useState('')
+  const [mover, setMover] = useState(false)
   const { error, ocupado, hacer } = useAccion(recargar)
   const n = Number(cantidad)
   const valido = Number.isInteger(n) && n > 0 && !ocupado
@@ -135,6 +136,10 @@ function Material({ m, abiertos, recargar }) {
       {m.reservas.length > 0 && (
         <p className="suave">{m.reservas.map((r) => `Pedido #${r.pedido_id}: ${r.cantidad}`).join(' · ')}</p>
       )}
+      <button type="button" className="boton secundario" onClick={() => setMover(true)}>Mover stock</button>
+      {mover && (<Modal titulo={'Mover ' + m.nombre} cerrar={() => setMover(false)}>
+      <h2>{m.nombre}</h2>
+      <p className="suave">Disponible: {m.stock - m.reservado} {m.unidad}</p>
       <div className="formulario">
         <Campo etiqueta="Cantidad">
           <input type="number" min="1" step="1" value={cantidad} onChange={(e) => setCantidad(e.target.value)} />
@@ -154,6 +159,7 @@ function Material({ m, abiertos, recargar }) {
         ))}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
+      </Modal>)}
     </article>
   )
 }
@@ -168,7 +174,7 @@ export function Inventario({ pedidos }) {
   const visibles = lista.filter((m) => coincide(m, filtro) && m.nombre.toLowerCase().includes(texto.toLowerCase()))
   return (
     <section>
-      <Encabezado sobre="ALMACÉN" titulo="Inventario de materiales" texto="Telas, encajes y accesorios del atelier.">
+      <Encabezado titulo="Inventario de materiales" texto="Telas, encajes y accesorios del atelier.">
         <button type="button" className="boton" onClick={() => setNuevo(true)}>+ Nuevo material</button>
       </Encabezado>
       <input className="buscador" type="search" placeholder="Buscar material…" aria-label="Buscar material"
@@ -211,7 +217,7 @@ export function Catalogo({ puedeCrear }) {
     `${m.nombre} ${m.tipo} ${m.tela}`.toLowerCase().includes(texto.toLowerCase()))
   return (
     <section>
-      <Encabezado sobre="COLECCIÓN" titulo="Catálogo de vestidos" texto="Modelos que inspiran cada encargo.">
+      <Encabezado titulo="Catálogo de vestidos" texto="Modelos que inspiran cada encargo.">
         {puedeCrear && <button type="button" className="boton" onClick={() => setNuevo(true)}>+ Nuevo modelo</button>}
       </Encabezado>
       <input className="buscador" type="search" placeholder="Buscar modelo o tela…" aria-label="Buscar modelo"

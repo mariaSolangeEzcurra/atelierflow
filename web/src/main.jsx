@@ -16,7 +16,7 @@ const PROGRESO = {
   Pruebas: 80, Terminado: 95, Entregado: 100, Cancelado: 0
 }
 const MEDIDAS = [['busto', 'Busto'], ['cintura', 'Cintura'], ['cadera', 'Cadera'], ['largo', 'Largo']]
-const PESTANAS = ['General', 'Medidas', 'Dinero', 'Diseño', 'Historial', 'Entrega'].map((t) => [t, t])
+const PESTANAS = [['Resumen', 'Resumen'], ['Medidas', 'Medidas'], ['Dinero', 'Pagos'], ['Historial', 'Historial']]
 
 const soles = (c) => 'S/ ' + (c / 100).toLocaleString('es-PE', { minimumFractionDigits: 2 })
 const centimos = (v) => Math.round(Number(v) * 100)
@@ -171,17 +171,6 @@ function Dinero({ p, accion }) {
   </>)
 }
 
-function Diseno({ p }) {
-  const notas = p.medidas.filter((m) => m.notas)
-  return (<>
-    <Datos items={[['Descripción del vestido', p.vestido]]} />
-    <h4>Observaciones de medidas y pruebas</h4>
-    {notas.length === 0 && <p className="suave">Sin observaciones.</p>}
-    {notas.map((m, i) => <div className="registro" key={i}><small>{m.fecha}</small><p>{m.notas}</p></div>)}
-    <p className="nota">El sistema aún no guarda características adicionales del diseño.</p>
-  </>)
-}
-
 function Historial({ p }) {
   const eventos = [
     ...p.pagos.map((x) => ({ clave: 'p' + x.id, fecha: x.fecha, texto: `Pago de ${soles(x.centimos)}${x.anulado ? ' (anulado después)' : ''}` })),
@@ -206,10 +195,14 @@ function Entrega({ p, yo }) {
   </>)
 }
 
-const CONTENIDO = { General, Medidas, Dinero, 'Diseño': Diseno, Historial, Entrega }
+function Resumen(props) {
+  return <><General {...props} /><h4>Entrega</h4><Entrega {...props} /></>
+}
+
+const CONTENIDO = { Resumen, Medidas, Dinero, Historial }
 
 function Expediente({ p, yo, cerrar, recargar }) {
-  const [pestana, setPestana] = useState('General')
+  const [pestana, setPestana] = useState('Resumen')
   const accion = useAccion(recargar)
   const Contenido = CONTENIDO[pestana]
   const pestanas = [...PESTANAS.filter(([t]) => yo.dinero || t !== 'Dinero'), ['Taller', 'Taller']]
@@ -274,7 +267,7 @@ function NuevoPedido({ cerrar, recargar }) {
 
 const coincide = (p, f) => f === 'Todos' || p.estado === f ||
   (f === 'Atrasados' && p.atrasado) || (f === 'Por vencer' && p.por_vencer)
-const FILTROS = ['Todos', 'Atrasados', 'Por vencer', ...ETAPAS, 'Cancelado'].map((e) => [e, ver(e)])
+const FILTROS = [['Todos', 'Todos'], ['Atrasados', 'Atrasados'], ['Por vencer', 'Por vencer']]
 
 function Pedidos({ pedidos, yo, error, cargando, abrir, crear }) {
   const [filtro, setFiltro] = useState('Todos')
@@ -290,27 +283,57 @@ function Pedidos({ pedidos, yo, error, cargando, abrir, crear }) {
     ['Saldo por cobrar', soles(porCobrar), '']
   ]
   return (<>
-    <section className="bienvenida">
-      <small className="sobre">ALTA COSTURA</small>
-      <h2>Cada vestido, una historia.</h2>
-      <p>Acompaña cada confección desde el primer boceto hasta la entrega.</p>
-    </section>
     <section className="indicadores">
       {indicadores.filter(([t]) => yo.dinero || t !== 'Saldo por cobrar').map(([t, v, c]) => <div className={'tarjeta ' + c} key={t}><small>{t}</small><strong>{v}</strong></div>)}
     </section>
     <section>
-      <Encabezado sobre="TU ATELIER" titulo="Pedidos" texto={`${pedidos.length} registrados`}>
+      <Encabezado titulo="Pedidos" texto={`${pedidos.length} registrados`}>
         {yo.pedidos && <button type="button" className="boton" onClick={crear}>+ Nuevo pedido</button>}
       </Encabezado>
-      <input className="buscador" type="search" placeholder="Buscar por clienta, vestido o código…" aria-label="Buscar pedido"
-        value={texto} onChange={(e) => setTexto(e.target.value)} />
-      <Chips opciones={FILTROS} activa={filtro} elegir={setFiltro} contar={(f) => pedidos.filter((p) => coincide(p, f)).length} />
+      <div className="herramientas">
+        <input className="buscador" type="search" placeholder="Buscar clienta o vestido…" aria-label="Buscar pedido"
+          value={texto} onChange={(e) => setTexto(e.target.value)} />
+        <Chips opciones={FILTROS} activa={filtro} elegir={setFiltro} contar={(f) => pedidos.filter((p) => coincide(p, f)).length} />
+        <select className="etapa" aria-label="Filtrar por etapa" value={FILTROS.some(([v]) => v === filtro) ? '' : filtro}
+          onChange={(e) => setFiltro(e.target.value || 'Todos')}>
+          <option value="">Todas las etapas</option>
+          {[...ETAPAS, 'Cancelado'].map((x) => <option key={x} value={x}>{ver(x)}</option>)}
+        </select>
+      </div>
       {error && <p className="error" role="alert">{error}</p>}
       {cargando ? <Vacio>Cargando…</Vacio> : visibles.length === 0 ? <Vacio>No hay pedidos para mostrar.</Vacio> : (
         <div className="rejilla">{visibles.map((p) => <Tarjeta key={p.id} p={p} conDinero={yo.dinero} abrir={() => abrir(p.id)} />)}</div>
       )}
     </section>
   </>)
+}
+
+const ICONOS = {
+  Pedidos: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',
+  Citas: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
+  Inventario: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
+  'Catálogo': 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  Equipo: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 15-5 16 0',
+  Reportes: 'M4 20V10M10 20V4M16 20v-7M3 20h18'
+}
+
+function Menu({ vistas, vista, ir, yo, salir }) {
+  return (
+    <aside className="menu">
+      <div className="marca"><span>A</span><h1>AtelierFlow</h1></div>
+      <nav>
+        {vistas.map((v) => (
+          <button type="button" key={v} className={vista === v ? 'activo' : ''} aria-current={vista === v ? 'page' : undefined} onClick={() => ir(v)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONOS[v]} /></svg>{v}
+          </button>
+        ))}
+      </nav>
+      <div className="cuenta">
+        <strong>{yo.nombre}</strong><small>{yo.rol}</small>
+        <button type="button" className="boton secundario" onClick={salir}>Salir</button>
+      </div>
+    </aside>
+  )
 }
 
 function Panel({ yo, salir }) {
@@ -324,21 +347,19 @@ function Panel({ yo, salir }) {
   const vistas = ['Pedidos', 'Citas', 'Inventario', 'Catálogo',
     ...(yo.usuarios ? ['Equipo'] : []), ...(yo.reportes ? ['Reportes'] : [])]
   return (
-    <main className="app">
-      <header className="barra-superior">
-        <div className="marca"><span>A</span><div><h1>AtelierFlow</h1><small>Gestión de alta costura</small></div></div>
-        <Chips opciones={vistas.map((v) => [v, v])} activa={vista} elegir={ir} />
-        <div className="fila-entre"><small>{yo.nombre} · {yo.rol}</small><button type="button" className="boton secundario" onClick={salir}>Salir</button></div>
-      </header>
+    <div className="app">
+      <Menu vistas={vistas} vista={vista} ir={ir} yo={yo} salir={salir} />
+      <main className="contenido">
       {vista === 'Pedidos' && <Pedidos pedidos={pedidos} yo={yo} error={error} cargando={cargando} abrir={setAbierto} crear={() => setNuevo(true)} />}
       {vista === 'Inventario' && <Inventario pedidos={pedidos} />}
       {vista === 'Catálogo' && <Catalogo puedeCrear={yo.catalogo} />}
       {vista === 'Citas' && <Citas pedidos={pedidos} yo={yo} />}
       {vista === 'Equipo' && <Usuarios />}
       {vista === 'Reportes' && <Reportes />}
+      </main>
       {nuevo && <NuevoPedido cerrar={() => setNuevo(false)} recargar={recargar} />}
       {seleccionado && <Expediente p={seleccionado} yo={yo} cerrar={() => setAbierto(null)} recargar={recargar} />}
-    </main>
+    </div>
   )
 }
 

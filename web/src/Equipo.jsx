@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Campo, Chips, Encabezado, Vacio, useLista, useAccion } from './Inventario.jsx'
+import { Campo, Chips, Encabezado, FormularioModal, Vacio, useLista, useAccion } from './Inventario.jsx'
 
 const soles = (c) => 'S/ ' + (c / 100).toLocaleString('es-PE', { minimumFractionDigits: 2 })
 
@@ -35,38 +35,36 @@ export function Citas({ pedidos, yo }) {
   const { lista, error, recargar } = useLista('/api/citas')
   const usuarios = useLista('/api/usuarios')
   const accion = useAccion(recargar)
-  const vacio = { pedido_id: '', persona_id: '', tipo: 'prueba', inicio: '' }
-  const [d, setD] = useState(vacio)
-  const campo = (k) => ({ required: true, value: d[k], onChange: (e) => setD({ ...d, [k]: e.target.value }) })
-  const guardar = async (e) => {
-    e.preventDefault()
-    const cuerpo = { ...d, pedido_id: Number(d.pedido_id), persona_id: Number(d.persona_id) }
-    if (await accion.hacer('/api/citas', cuerpo)) setD(vacio)
-  }
+  const [nueva, setNueva] = useState(false)
   return (
     <section>
-      <Encabezado sobre="AGENDA" titulo="Citas y pruebas" texto="Cada cita dura una hora." />
-      {yo.citas && (
-        <form className="tarjeta formulario" onSubmit={guardar}>
-          <Campo etiqueta="Pedido">
-            <select {...campo('pedido_id')}>
-              <option value="">Elegir</option>
-              {pedidos.filter((p) => !['Entregado', 'Cancelado'].includes(p.estado))
-                .map((p) => <option key={p.id} value={p.id}>#{p.id} {p.clienta}</option>)}
-            </select>
-          </Campo>
-          <Campo etiqueta="Responsable">
-            <select {...campo('persona_id')}>
-              <option value="">Elegir</option>
-              {usuarios.lista.map((u) => <option key={u.id} value={u.id}>{u.nombre} ({u.rol})</option>)}
-            </select>
-          </Campo>
-          <Campo etiqueta="Tipo">
-            <select {...campo('tipo')}><option value="cita">Cita</option><option value="prueba">Prueba</option><option value="entrega">Entrega</option></select>
-          </Campo>
-          <Campo etiqueta="Fecha y hora"><input type="datetime-local" {...campo('inicio')} /></Campo>
-          <div className="botones ancho"><button className="boton" disabled={accion.ocupado}>Programar</button></div>
-        </form>
+      <Encabezado titulo="Citas" texto="Cada cita dura una hora.">
+        {yo.citas && <button type="button" className="boton" onClick={() => setNueva(true)}>+ Nueva cita</button>}
+      </Encabezado>
+      {nueva && (
+        <FormularioModal titulo="Nueva cita" ruta="/api/citas" inicial={{ pedido_id: '', persona_id: '', tipo: 'prueba', inicio: '' }}
+          preparar={(d) => ({ ...d, pedido_id: Number(d.pedido_id), persona_id: Number(d.persona_id) })}
+          cerrar={() => setNueva(false)} recargar={recargar}>
+          {(campo) => (<>
+            <Campo etiqueta="Pedido" ancho>
+              <select required {...campo('pedido_id')}>
+                <option value="">Elegir</option>
+                {pedidos.filter((p) => !['Entregado', 'Cancelado'].includes(p.estado))
+                  .map((p) => <option key={p.id} value={p.id}>#{p.id} {p.clienta}</option>)}
+              </select>
+            </Campo>
+            <Campo etiqueta="Responsable">
+              <select required {...campo('persona_id')}>
+                <option value="">Elegir</option>
+                {usuarios.lista.map((u) => <option key={u.id} value={u.id}>{u.nombre} ({u.rol})</option>)}
+              </select>
+            </Campo>
+            <Campo etiqueta="Tipo">
+              <select {...campo('tipo')}><option value="cita">Cita</option><option value="prueba">Prueba</option><option value="entrega">Entrega</option></select>
+            </Campo>
+            <Campo etiqueta="Fecha y hora" ancho><input required type="datetime-local" {...campo('inicio')} /></Campo>
+          </>)}
+        </FormularioModal>
       )}
       {(error || accion.error) && <p className="error" role="alert">{error || accion.error}</p>}
       {lista.length === 0 && <Vacio>No hay citas programadas.</Vacio>}
@@ -142,29 +140,29 @@ export function Taller({ p, yo }) {
 
 export function Usuarios() {
   const { lista, error, recargar } = useLista('/api/usuarios')
-  const accion = useAccion(recargar)
-  const vacio = { nombre: '', usuario: '', clave: '', rol: 'costurera' }
-  const [d, setD] = useState(vacio)
-  const campo = (k) => ({ required: true, value: d[k], onChange: (e) => setD({ ...d, [k]: e.target.value }) })
+  const [nueva, setNueva] = useState(false)
   return (
     <section>
-      <Encabezado sobre="EQUIPO" titulo="Usuarias y costureras" texto="Solo la administradora crea cuentas." />
-      <form className="tarjeta formulario" onSubmit={async (e) => {
-        e.preventDefault()
-        if (await accion.hacer('/api/usuarios', d)) setD(vacio)
-      }}>
-        <Campo etiqueta="Nombre"><input {...campo('nombre')} /></Campo>
-        <Campo etiqueta="Rol">
-          <select {...campo('rol')}><option value="costurera">Costurera</option><option value="asesora">Asesora</option><option value="administradora">Administradora</option></select>
-        </Campo>
-        <Campo etiqueta="Usuario"><input autoComplete="off" {...campo('usuario')} /></Campo>
-        <Campo etiqueta="Contraseña"><input type="password" minLength="8" autoComplete="new-password" {...campo('clave')} /></Campo>
-        <div className="botones ancho"><button className="boton" disabled={accion.ocupado}>Crear cuenta</button></div>
-      </form>
-      {(error || accion.error) && <p className="error" role="alert">{error || accion.error}</p>}
+      <Encabezado titulo="Equipo" texto="Solo la administradora crea cuentas.">
+        <button type="button" className="boton" onClick={() => setNueva(true)}>+ Nueva cuenta</button>
+      </Encabezado>
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="rejilla">
         {lista.map((u) => <article className="tarjeta" key={u.id}><h3>{u.nombre}</h3><p className="suave">{u.usuario} · {u.rol}</p></article>)}
       </div>
+      {nueva && (
+        <FormularioModal titulo="Nueva cuenta" ruta="/api/usuarios" inicial={{ nombre: '', usuario: '', clave: '', rol: 'costurera' }}
+          cerrar={() => setNueva(false)} recargar={recargar}>
+          {(campo) => (<>
+            <Campo etiqueta="Nombre"><input required autoFocus {...campo('nombre')} /></Campo>
+            <Campo etiqueta="Rol">
+              <select {...campo('rol')}><option value="costurera">Costurera</option><option value="asesora">Asesora</option><option value="administradora">Administradora</option></select>
+            </Campo>
+            <Campo etiqueta="Usuario"><input required autoComplete="off" {...campo('usuario')} /></Campo>
+            <Campo etiqueta="Contraseña"><input required type="password" minLength="8" autoComplete="new-password" {...campo('clave')} /></Campo>
+          </>)}
+        </FormularioModal>
+      )}
     </section>
   )
 }
@@ -179,7 +177,7 @@ export function Reportes() {
     : (r.meses || []).map((x) => [x.mes, soles(x.centimos)])
   return (
     <section>
-      <Encabezado sobre="FINANZAS" titulo="Reportes" texto="Visible solo para la administradora." />
+      <Encabezado titulo="Reportes" texto="Visible solo para la administradora." />
       <div className="indicadores">
         {[['Cobrado', r.cobrado], ['Por cobrar', r.por_cobrar], ['Recibido de pedidos cancelados', r.de_cancelados]]
           .map(([t, v]) => <div className="tarjeta" key={t}><small>{t}</small><strong>{soles(v || 0)}</strong></div>)}
