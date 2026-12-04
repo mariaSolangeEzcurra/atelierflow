@@ -29,6 +29,8 @@ pub open spec fn cambio_permitido(p: Pedido, b: Estado) -> bool {
     &&& transicion(p.estado, b)
     &&& b == Estado::Confeccion ==> p.total > 0 && 2 * p.pagado >= p.total
     &&& b == Estado::Entregado ==> p.pagado == p.total
+    // R21: terminado y pagado solo se puede entregar
+    &&& b == Estado::Cancelado ==> !(p.estado == Estado::Terminado && p.pagado == p.total)
 }
 
 // R4, S2, S3, S4: cuando se acepta un pago
@@ -73,6 +75,7 @@ pub open spec fn por_vencer(e: Estado, hoy: u32, entrega: u32) -> bool {
 // R11 y R12: cuando se puede anular un pago
 pub open spec fn anulacion_permitida(p: Pedido, monto: u64) -> bool {
     &&& p.estado != Estado::Entregado && p.estado != Estado::Cancelado
+    &&& p.estado != Estado::Terminado
     &&& 0 < monto <= p.pagado
     &&& (p.estado == Estado::Confeccion || p.estado == Estado::Pruebas
          || p.estado == Estado::Terminado) ==> 2 * (p.pagado - monto) >= p.total
@@ -95,6 +98,16 @@ pub open spec fn consumo_permitido(m: Material, n: u64) -> bool {
 }
 pub open spec fn liberacion_permitida(m: Material, n: u64) -> bool {
     0 < n && n <= m.reservado
+}
+
+// R20: cuando se registran medidas
+pub open spec fn medidas_permitidas(p: Pedido) -> bool {
+    p.estado == Estado::Medidas || p.estado == Estado::Presupuesto || p.estado == Estado::Pruebas
+}
+
+// R21, R22: cuando se mueve material para un pedido
+pub open spec fn material_permitido(e: Estado) -> bool {
+    e != Estado::Terminado && e != Estado::Entregado && e != Estado::Cancelado
 }
 
 fn main() {}

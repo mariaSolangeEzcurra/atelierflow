@@ -116,6 +116,7 @@ async fn t7_historial_y_anulacion() {
 fn t8_las_medidas_anteriores_se_conservan() {
     let c = db::abrir(":memory:").unwrap();
     let id = db::crear(&c, "Ana", "999", "Novia", "2030-01-01").unwrap().id;
+    c.execute("UPDATE pedidos SET estado='Medidas' WHERE id=?1", [id]).unwrap();
     let medida = |busto: f64| db::Medida {
         fecha: String::new(), busto, cintura: 70.0, cadera: 95.0, largo: 140.0, notas: String::new(),
     };
@@ -150,4 +151,43 @@ async fn t9_inventario_y_catalogo() {
     modelo["foto"] = json!("");
     assert_eq!(post(&app, "/api/modelos", modelo).await, 200); // R19
     assert_eq!(atelierflow::inventario::modelos(&c).unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn t10_reglas_de_cierre() {
+    let app = api::rutas(db::abrir(":memory:").unwrap());
+    let pedido = json!({"clienta": "Ana", "telefono": "999", "vestido": "Novia", "fecha_entrega": "2030-01-01"});
+    post(&app, "/api/pedidos", pedido).await;
+    post(&app, "/api/materiales", json!({"nombre": "Encaje", "unidad": "cm", "minimo": 0})).await;
+    post(&app, "/api/materiales/1/ingresar", json!({"cantidad": 500})).await;
+    let medidas = || json!({"busto": 90, "cintura": 70, "cadera": 95, "largo": 140});
+    let material = || json!({"pedido_id": 1, "accion": "reservar", "cantidad": 10});
+    let ir = |e: &str| json!({ "estado": e });
+    let monto = |m: u64| json!({ "centimos": m });
+    let (m, av, pg) = ("/api/pedidos/1/medidas", "/api/pedidos/1/avanzar", "/api/pedidos/1/pagar");
+    let anular = "/api/pedidos/1/pagos/1/anular";
+
+    assert_eq!(post(&app, m, medidas()).await, 409); // R20
+    post(&app, av, ir("Diseno")).await;
+    post(&app, av, ir("Medidas")).await;
+    assert_eq!(post(&app, m, medidas()).await, 200);
+    post(&app, av, ir("Presupuesto")).await;
+    post(&app, "/api/pedidos/1/presupuestar", monto(1000)).await;
+    post(&app, pg, monto(600)).await;
+    post(&app, av, ir("Confeccion")).await;
+    assert_eq!(post(&app, m, medidas()).await, 409);
+    post(&app, av, ir("Pruebas")).await;
+    assert_eq!(post(&app, m, medidas()).await, 200);
+    post(&app, av, ir("Terminado")).await;
+    // terminado con deuda: solo cobrar o cancelar
+    assert_eq!(post(&app, anular, json!({})).await, 409);
+    assert_eq!(post(&app, m, medidas()).await, 409);
+    assert_eq!(post(&app, "/api/materiales/1/reserva", material()).await, 409);
+    assert_eq!(post(&app, pg, monto(400)).await, 200);
+    // terminado y pagado: solo entregar
+    assert_eq!(post(&app, av, ir("Cancelado")).await, 409); // R21
+    assert_eq!(post(&app, anular, json!({})).await, 409);
+    assert_eq!(post(&app, av, ir("Entregado")).await, 200);
+    assert_eq!(post(&app, m, medidas()).await, 409); // R22
+    assert_eq!(post(&app, "/api/materiales/1/reserva", material()).await, 409);
 }

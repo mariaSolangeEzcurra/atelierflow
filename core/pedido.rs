@@ -30,6 +30,10 @@ pub fn avanzar(p: Pedido, b: Estado) -> (r: Option<Pedido>)
         Estado::Confeccion =>
             p.total > 0 && (p.pagado >= p.total || p.pagado >= p.total - p.pagado),
         Estado::Entregado => p.pagado == p.total,
+        Estado::Cancelado => match p.estado {
+            Estado::Terminado => p.pagado != p.total,
+            _ => true,
+        },
         _ => true,
     };
     if paso && dinero {
@@ -101,7 +105,7 @@ pub fn anular(p: Pedido, monto: u64) -> (r: Option<Pedido>)
         pedido_valido(p) && r.is_some() ==> pedido_valido(r.unwrap()),
 {
     let anulable = match p.estado {
-        Estado::Cancelado | Estado::Entregado => false,
+        Estado::Terminado | Estado::Cancelado | Estado::Entregado => false,
         _ => true,
     };
     if !(anulable && monto > 0 && monto <= p.pagado) {
@@ -170,6 +174,26 @@ pub fn liberar(m: Material, n: u64) -> (r: Option<Material>)
         Some(Material { reservado: m.reservado - n, stock: m.stock })
     } else {
         None
+    }
+}
+
+// R20
+pub fn permite_medidas(p: Pedido) -> (r: bool)
+    ensures r == medidas_permitidas(p),
+{
+    match p.estado {
+        Estado::Medidas | Estado::Presupuesto | Estado::Pruebas => true,
+        _ => false,
+    }
+}
+
+// R21, R22
+pub fn permite_material(e: Estado) -> (r: bool)
+    ensures r == material_permitido(e),
+{
+    match e {
+        Estado::Cancelado | Estado::Terminado | Estado::Entregado => false,
+        _ => true,
     }
 }
 

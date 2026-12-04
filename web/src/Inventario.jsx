@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
-async function pedir(ruta, cuerpo) {
+export async function pedir(ruta, cuerpo) {
   const r = await fetch(ruta, cuerpo && {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo)
   })
@@ -9,104 +9,238 @@ async function pedir(ruta, cuerpo) {
   return datos
 }
 
-function useLista(ruta) {
+export function useLista(ruta) {
   const [lista, setLista] = useState([])
   const [error, setError] = useState('')
-  const recargar = () => pedir(ruta).then(setLista).catch((e) => setError(e.message))
-  useEffect(() => { recargar() }, [])
-  const hacer = async (destino, cuerpo) => {
-    try { await pedir(destino, cuerpo); setError(''); await recargar(); return true }
-    catch (e) { setError(e.message); return false }
-  }
-  return { lista, error, hacer }
+  const [cargando, setCargando] = useState(true)
+  const recargar = useCallback(async () => {
+    try { setLista(await pedir(ruta)); setError('') }
+    catch (e) { setError(e.message) }
+    finally { setCargando(false) }
+  }, [ruta])
+  useEffect(() => { recargar() }, [recargar])
+  return { lista, error, cargando, recargar }
 }
 
-function Material({ m, abiertos, hacer }) {
-  const [cantidad, setCantidad] = useState('')
-  const [pedido, setPedido] = useState('')
-  const n = Number(cantidad)
-  const valido = Number.isInteger(n) && n > 0
-  const mover = async (accion) => {
-    if (await hacer(`/api/materiales/${m.id}/reserva`, { pedido_id: Number(pedido), accion, cantidad: n })) setCantidad('')
+// Ejecuta una acción de la API y guarda el estado de envío y el error
+export function useAccion(despues) {
+  const [error, setError] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const hacer = async (ruta, cuerpo) => {
+    setOcupado(true); setError('')
+    try { await pedir(ruta, cuerpo); await despues(); return true }
+    catch (e) { setError(e.message); return false }
+    finally { setOcupado(false) }
   }
+  return { error, ocupado, hacer }
+}
+
+export function Modal({ titulo, cerrar, grande, children }) {
+  const salir = useRef(cerrar)
+  salir.current = cerrar
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === 'Escape') salir.current() }
+    document.addEventListener('keydown', tecla)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', tecla)
+      document.body.style.overflow = ''
+    }
+  }, [])
   return (
-    <div className="panel">
-      <h3>{m.nombre} {m.bajo && <span className="mensaje-error">Stock bajo</span>}</h3>
-      <p>Stock {m.stock} · Reservado {m.reservado} · <strong>Disponible {m.stock - m.reservado}</strong> {m.unidad}</p>
-      {m.reservas.map((r) => <small key={r.pedido_id}>Pedido #{r.pedido_id}: {r.cantidad} reservado. </small>)}
-      <div className="form-pago" style={{ flexWrap: 'wrap' }}>
-        <input type="number" min="1" step="1" placeholder="Cantidad" aria-label="Cantidad"
-          value={cantidad} onChange={(e) => setCantidad(e.target.value)} />
-        <button className="boton-pequeno" disabled={!valido}
-          onClick={async () => (await hacer(`/api/materiales/${m.id}/ingresar`, { cantidad: n })) && setCantidad('')}>
-          Ingresar
-        </button>
-        <select aria-label="Pedido" value={pedido} onChange={(e) => setPedido(e.target.value)}>
-          <option value="">Elegir pedido</option>
-          {abiertos.map((p) => <option key={p.id} value={p.id}>#{p.id} {p.clienta}</option>)}
-        </select>
-        {['reservar', 'consumir', 'liberar'].map((a) => (
-          <button key={a} className="boton-pequeno" disabled={!valido || !pedido} onClick={() => mover(a)}>{a}</button>
-        ))}
+    <div className="modal-fondo" onMouseDown={(e) => e.target === e.currentTarget && cerrar()}>
+      <div className={'modal' + (grande ? ' modal-grande' : '')} role="dialog" aria-modal="true" aria-label={titulo}>
+        <button type="button" className="modal-cerrar" onClick={cerrar} aria-label="Cerrar">×</button>
+        {children}
       </div>
     </div>
   )
 }
 
-export function Inventario({ pedidos }) {
-  const { lista, error, hacer } = useLista('/api/materiales')
-  const vacio = { nombre: '', unidad: 'cm', minimo: '' }
-  const [d, setD] = useState(vacio)
-  const abiertos = pedidos.filter((p) => !['Entregado', 'Cancelado'].includes(p.estado))
-  const crear = async (e) => {
+export function Campo({ etiqueta, ancho, children }) {
+  return <label className={'campo' + (ancho ? ' ancho' : '')}><span>{etiqueta}</span>{children}</label>
+}
+
+export function Vacio({ children }) {
+  return <div className="vacio">✧<p>{children}</p></div>
+}
+
+export function Chips({ opciones, activa, elegir, contar }) {
+  return (
+    <div className="chips">
+      {opciones.map(([valor, texto]) => (
+        <button type="button" key={valor} className={activa === valor ? 'activo' : ''} onClick={() => elegir(valor)}>
+          {texto}{contar && <span>{contar(valor)}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Encabezado({ sobre, titulo, texto, children }) {
+  return (
+    <div className="encabezado">
+      <div><small className="sobre">{sobre}</small><h2>{titulo}</h2><p>{texto}</p></div>
+      {children}
+    </div>
+  )
+}
+
+function FormularioModal({ titulo, ruta, inicial, preparar, cerrar, recargar, children }) {
+  const [d, setD] = useState(inicial)
+  const { error, ocupado, hacer } = useAccion(recargar)
+  const campo = (k) => ({ value: d[k], onChange: (e) => setD({ ...d, [k]: e.target.value }) })
+  const enviar = async (e) => {
     e.preventDefault()
-    if (await hacer('/api/materiales', { ...d, minimo: Number(d.minimo) })) setD(vacio)
+    if (await hacer(ruta, preparar ? preparar(d) : d)) cerrar()
   }
   return (
-    <section className="seccion-pedidos">
-      <h2>Inventario de materiales</h2>
-      <form className="form-pago" style={{ flexWrap: 'wrap' }} onSubmit={crear}>
-        <input required placeholder="Material" value={d.nombre} onChange={(e) => setD({ ...d, nombre: e.target.value })} />
-        <select aria-label="Unidad" value={d.unidad} onChange={(e) => setD({ ...d, unidad: e.target.value })}>
-          <option value="cm">cm</option><option value="unidades">unidades</option>
-        </select>
-        <input required type="number" min="0" step="1" placeholder="Stock mínimo" value={d.minimo}
-          onChange={(e) => setD({ ...d, minimo: e.target.value })} />
-        <button className="boton-principal">Agregar material</button>
+    <Modal titulo={titulo} cerrar={cerrar}>
+      <h2>{titulo}</h2>
+      <form className="formulario" onSubmit={enviar}>
+        {children(campo)}
+        {error && <p className="error ancho" role="alert">{error}</p>}
+        <div className="botones ancho">
+          <button type="button" className="boton secundario" onClick={cerrar}>Cerrar</button>
+          <button className="boton" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar'}</button>
+        </div>
       </form>
-      {error && <p className="mensaje-error" role="alert">{error}</p>}
-      <div className="vestidos-grid">{lista.map((m) => <Material key={m.id} m={m} abiertos={abiertos} hacer={hacer} />)}</div>
+    </Modal>
+  )
+}
+
+const nivel = (m) => (m.stock - m.reservado <= 0 ? 'agotado' : m.bajo ? 'bajo' : 'disponible')
+const NIVEL = { disponible: 'Disponible', bajo: 'Stock bajo', agotado: 'Agotado' }
+
+function Material({ m, abiertos, recargar }) {
+  const [cantidad, setCantidad] = useState('')
+  const [pedido, setPedido] = useState('')
+  const { error, ocupado, hacer } = useAccion(recargar)
+  const n = Number(cantidad)
+  const valido = Number.isInteger(n) && n > 0 && !ocupado
+  const elegido = abiertos.some((p) => String(p.id) === pedido)
+  const ejecutar = async (ruta, cuerpo) => { if (await hacer(ruta, cuerpo)) setCantidad('') }
+  const base = `/api/materiales/${m.id}`
+  const estado = nivel(m)
+  return (
+    <article className={'tarjeta material ' + estado}>
+      <div className="fila-entre"><h3>{m.nombre}</h3><span className={'insignia ' + estado}>{NIVEL[estado]}</span></div>
+      <p className="suave">Se mide en {m.unidad} · mínimo {m.minimo}</p>
+      <div className="cifras">
+        <div><small>Stock</small><strong>{m.stock}</strong></div>
+        <div><small>Reservado</small><strong>{m.reservado}</strong></div>
+        <div><small>Disponible</small><strong>{m.stock - m.reservado}</strong></div>
+      </div>
+      {estado !== 'disponible' && <p className="aviso-reponer">Necesita reposición</p>}
+      {m.reservas.length > 0 && (
+        <p className="suave">{m.reservas.map((r) => `Pedido #${r.pedido_id}: ${r.cantidad}`).join(' · ')}</p>
+      )}
+      <div className="formulario">
+        <Campo etiqueta="Cantidad">
+          <input type="number" min="1" step="1" value={cantidad} onChange={(e) => setCantidad(e.target.value)} />
+        </Campo>
+        <Campo etiqueta="Pedido">
+          <select value={pedido} onChange={(e) => setPedido(e.target.value)}>
+            <option value="">Elegir pedido</option>
+            {abiertos.map((p) => <option key={p.id} value={String(p.id)}>#{p.id} {p.clienta}</option>)}
+          </select>
+        </Campo>
+      </div>
+      <div className="botones">
+        <button type="button" className="boton" disabled={!valido} onClick={() => ejecutar(base + '/ingresar', { cantidad: n })}>Ingresar</button>
+        {[['reservar', 'Reservar'], ['consumir', 'Consumir'], ['liberar', 'Liberar']].map(([accion, texto]) => (
+          <button type="button" key={accion} className="boton secundario" disabled={!valido || !elegido}
+            onClick={() => ejecutar(base + '/reserva', { pedido_id: Number(pedido), accion, cantidad: n })}>{texto}</button>
+        ))}
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+    </article>
+  )
+}
+
+export function Inventario({ pedidos }) {
+  const { lista, error, cargando, recargar } = useLista('/api/materiales')
+  const [texto, setTexto] = useState('')
+  const [filtro, setFiltro] = useState('todos')
+  const [nuevo, setNuevo] = useState(false)
+  const abiertos = pedidos.filter((p) => !['Terminado', 'Entregado', 'Cancelado'].includes(p.estado))
+  const coincide = (m, f) => f === 'todos' || nivel(m) === f
+  const visibles = lista.filter((m) => coincide(m, filtro) && m.nombre.toLowerCase().includes(texto.toLowerCase()))
+  return (
+    <section>
+      <Encabezado sobre="ALMACÉN" titulo="Inventario de materiales" texto="Telas, encajes y accesorios del atelier.">
+        <button type="button" className="boton" onClick={() => setNuevo(true)}>+ Nuevo material</button>
+      </Encabezado>
+      <input className="buscador" type="search" placeholder="Buscar material…" aria-label="Buscar material"
+        value={texto} onChange={(e) => setTexto(e.target.value)} />
+      <Chips opciones={[['todos', 'Todos'], ...Object.entries(NIVEL)]} activa={filtro} elegir={setFiltro}
+        contar={(f) => lista.filter((m) => coincide(m, f)).length} />
+      {error && <p className="error" role="alert">{error}</p>}
+      {cargando ? <Vacio>Cargando…</Vacio> : visibles.length === 0 ? <Vacio>No hay materiales para mostrar.</Vacio> : (
+        <div className="rejilla">{visibles.map((m) => <Material key={m.id} m={m} abiertos={abiertos} recargar={recargar} />)}</div>
+      )}
+      {nuevo && (
+        <FormularioModal titulo="Nuevo material" ruta="/api/materiales" inicial={{ nombre: '', unidad: 'cm', minimo: '' }}
+          preparar={(d) => ({ ...d, minimo: Number(d.minimo) })} cerrar={() => setNuevo(false)} recargar={recargar}>
+          {(campo) => (<>
+            <Campo etiqueta="Nombre del material" ancho><input required autoFocus {...campo('nombre')} /></Campo>
+            <Campo etiqueta="Unidad">
+              <select {...campo('unidad')}><option value="cm">cm</option><option value="unidades">unidades</option></select>
+            </Campo>
+            <Campo etiqueta="Stock mínimo"><input required type="number" min="0" step="1" {...campo('minimo')} /></Campo>
+          </>)}
+        </FormularioModal>
+      )}
     </section>
   )
 }
 
+function Foto({ m }) {
+  const [falla, setFalla] = useState(false)
+  if (!m.foto || falla) return <div className="foto sin-foto">✧</div>
+  return <img className="foto" src={m.foto} alt={m.nombre} onError={() => setFalla(true)} />
+}
+
 export function Catalogo() {
-  const { lista, error, hacer } = useLista('/api/modelos')
-  const vacio = { nombre: '', tipo: '', tela: '', foto: '' }
-  const [d, setD] = useState(vacio)
-  const campo = (k, texto, requerido = true) => (
-    <input required={requerido} placeholder={texto} aria-label={texto} value={d[k]}
-      onChange={(e) => setD({ ...d, [k]: e.target.value })} />
-  )
+  const { lista, error, cargando, recargar } = useLista('/api/modelos')
+  const [texto, setTexto] = useState('')
+  const [tipo, setTipo] = useState('')
+  const [nuevo, setNuevo] = useState(false)
+  const tipos = [...new Set(lista.map((m) => m.tipo))]
+  const visibles = lista.filter((m) => (!tipo || m.tipo === tipo) &&
+    `${m.nombre} ${m.tipo} ${m.tela}`.toLowerCase().includes(texto.toLowerCase()))
   return (
-    <section className="seccion-pedidos">
-      <h2>Catálogo de vestidos</h2>
-      <form className="form-pago" style={{ flexWrap: 'wrap' }}
-        onSubmit={async (e) => { e.preventDefault(); if (await hacer('/api/modelos', d)) setD(vacio) }}>
-        {campo('nombre', 'Nombre del modelo')}{campo('tipo', 'Tipo')}{campo('tela', 'Tela')}
-        {campo('foto', 'Enlace de la foto (opcional)', false)}
-        <button className="boton-principal">Agregar modelo</button>
-      </form>
-      {error && <p className="mensaje-error" role="alert">{error}</p>}
-      <div className="vestidos-grid">
-        {lista.map((m) => (
-          <div className="panel" key={m.id}>
-            {m.foto && <img src={m.foto} alt={m.nombre} style={{ width: '100%', height: 220, objectFit: 'cover', borderRadius: 10 }} />}
-            <h3>{m.nombre}</h3>
-            <p>{m.tipo} · {m.tela}</p>
-          </div>
-        ))}
-      </div>
+    <section>
+      <Encabezado sobre="COLECCIÓN" titulo="Catálogo de vestidos" texto="Modelos que inspiran cada encargo.">
+        <button type="button" className="boton" onClick={() => setNuevo(true)}>+ Nuevo modelo</button>
+      </Encabezado>
+      <input className="buscador" type="search" placeholder="Buscar modelo o tela…" aria-label="Buscar modelo"
+        value={texto} onChange={(e) => setTexto(e.target.value)} />
+      <Chips opciones={[['', 'Todos'], ...tipos.map((t) => [t, t])]} activa={tipo} elegir={setTipo} />
+      {error && <p className="error" role="alert">{error}</p>}
+      {cargando ? <Vacio>Cargando…</Vacio> : visibles.length === 0 ? <Vacio>No hay modelos para mostrar.</Vacio> : (
+        <div className="rejilla">
+          {visibles.map((m) => (
+            <article className="tarjeta modelo" key={m.id}>
+              <Foto m={m} />
+              <small className="sobre">{m.tipo}</small>
+              <h3>{m.nombre}</h3>
+              <p className="suave">{m.tela}</p>
+            </article>
+          ))}
+        </div>
+      )}
+      {nuevo && (
+        <FormularioModal titulo="Nuevo modelo" ruta="/api/modelos" inicial={{ nombre: '', tipo: '', tela: '', foto: '' }}
+          cerrar={() => setNuevo(false)} recargar={recargar}>
+          {(campo) => (<>
+            <Campo etiqueta="Nombre del modelo" ancho><input required autoFocus {...campo('nombre')} /></Campo>
+            <Campo etiqueta="Categoría"><input required {...campo('tipo')} /></Campo>
+            <Campo etiqueta="Tela"><input required {...campo('tela')} /></Campo>
+            <Campo etiqueta="Enlace de la foto (opcional)" ancho><input type="url" {...campo('foto')} /></Campo>
+          </>)}
+        </FormularioModal>
+      )}
     </section>
   )
 }

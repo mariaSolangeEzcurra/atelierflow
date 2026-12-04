@@ -253,11 +253,16 @@ pub fn anular_pago(c: &mut Connection, id: i64, pago: i64) -> Result<Fila, Fallo
 
 // R13: solo se agregan versiones; no hay edicion ni borrado
 pub fn agregar_medidas(c: &Connection, id: i64, m: &Medida) -> Result<Fila, Fallo> {
-    leer(c, id)?;
-    c.execute(
+    let tx = rusqlite::Transaction::new_unchecked(c, TransactionBehavior::Immediate)?;
+    if !nucleo::permite_medidas(estado_actual(&leer(&tx, id)?)?) {
+        return Err(Fallo::Rechazado);
+    }
+    tx.execute(
         "INSERT INTO medidas (pedido_id, fecha, busto, cintura, cadera, largo, notas)
          VALUES (?1, datetime('now', '-5 hours'), ?2, ?3, ?4, ?5, ?6)",
         params![id, m.busto, m.cintura, m.cadera, m.largo, m.notas.trim()],
     )?;
-    Ok(leer(c, id)?)
+    let fila = leer(&tx, id)?;
+    tx.commit()?;
+    Ok(fila)
 }

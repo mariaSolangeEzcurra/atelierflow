@@ -24,6 +24,10 @@
 | R14, R15, R16 Reglas de stock y reserva | Demostrado (Verus) | ingresar, reservar, consumir, liberar |
 | R16 por pedido, R17, S7, S8 | Probado | t9 |
 | R18, R19 Stock bajo y catalogo | Probado | t9 |
+| R20 Cuando se registran medidas | Demostrado (Verus) | permite_medidas |
+| R21 Terminado y pagado solo se entrega | Demostrado (Verus) | avanzar, anular, permite_material |
+| R22 Pedido cerrado de solo lectura | Demostrado (Verus) | avanzar, pagar, anular, permisos |
+| R20 a R22 aplicadas en la API | Probado | t10 |
 
 Lo demostrado se refiere a las funciones del nucleo, no a la aplicacion completa.
 Limitaciones: sin inicio de sesion ni roles; no hay devoluciones de dinero.

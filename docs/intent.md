@@ -32,6 +32,11 @@ Cualquier estado antes de Entregado -> Cancelado
 - S7: Solo se mueve material en pedidos abiertos.
 - S8: Al entregar, lo reservado sin consumir vuelve al stock.
 - S9: La foto es un enlace.
+- R20: Las medidas solo se registran en Medidas, Presupuesto y Pruebas.
+- R21: Un pedido Terminado y pagado por completo solo se puede entregar.
+- R22: Un pedido Entregado o Cancelado es de solo lectura.
+- Cambios: R6 (no se cancela si esta Terminado y pagado), R11 (no se anula en Terminado),
+  R13 (medidas limitadas por R20) y S7 (no se mueve material en Terminado).
 
 ## Decisiones de la autora
 | Pregunta | Decisión |

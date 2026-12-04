@@ -1,6 +1,6 @@
 //! Capa no verificada: guarda materiales y modelos. Las cantidades las decide el nucleo.
 use crate::db::{estado_de, Fallo};
-use crate::nucleo::{self, Estado, Material};
+use crate::nucleo::{self, Material};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
@@ -103,8 +103,8 @@ pub fn mover(c: &mut Connection, id: i64, pedido: i64, accion: Accion, n: u64) -
     let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let e = leer(&tx, id)?;
     let estado: String = tx.query_row("SELECT estado FROM pedidos WHERE id = ?1", [pedido], |r| r.get(0))?;
-    // S7: solo pedidos abiertos
-    if matches!(estado_de(&estado), None | Some(Estado::Entregado) | Some(Estado::Cancelado)) {
+    // R21, R22: la regla la decide el nucleo
+    if !estado_de(&estado).map_or(false, nucleo::permite_material) {
         return Err(Fallo::Rechazado);
     }
     let del_pedido = tx
