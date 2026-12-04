@@ -1,0 +1,22 @@
+name: PDD
+on: [push, pull_request]
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Verus
+        run: |
+          wget -q -O /tmp/verus.zip "https://github.com/verus-lang/verus/releases/download/release%2Frolling%2F0.2026.12.03.aa98558/verus-0.2026.12.03.aa98558-x86-linux.zip"
+          unzip -q /tmp/verus.zip -d $HOME/verus
+          rustup toolchain install 1.100.1
+      - name: Demostracion
+        run: $HOME/verus/verus-x86-linux/verus core/pedido.rs
+      - name: Mutaciones
+        run: |
+          R=$PWD bash tests/mutaciones.sh | tee /tmp/m.txt
+          test "$(grep -c 'RECHAZADO (correcto)' /tmp/m.txt)" -eq 8
+      - name: Pruebas
+        run: cd server && cargo test
+      - name: Interfaz
+        run: cd web && npm ci && npm run build

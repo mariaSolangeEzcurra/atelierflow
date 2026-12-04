@@ -20,10 +20,12 @@ name = "atelierflow"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "http-body-util",
  "rusqlite",
  "serde",
  "serde_json",
  "tokio",
+ "tower",
  "tower-http",
  "vstd",
 ]

@@ -1,0 +1,21 @@
+# Recibo de verificacion
+
+| Requisito | Tipo | Evidencia |
+|---|---|---|
+| R1 Transiciones de estado | Demostrado (Verus) | avanzar |
+| R2 50 % para confeccionar | Demostrado (Verus) | avanzar |
+| R3 No entregar con deuda | Demostrado (Verus) | avanzar |
+| R4 Pago mayor que 0 y hasta el saldo | Demostrado (Verus) | pagar |
+| R5 Volver de Pruebas a Confeccion | Demostrado (Verus) | avanzar |
+| R6 Cancelar antes de la entrega | Demostrado (Verus) | avanzar |
+| R7 / S4 Pedido cerrado no cambia | Demostrado (Verus) | avanzar, pagar, presupuestar |
+| S1 Montos en centimos | Diseno (tipos enteros) | Pedido |
+| S2, S3 Cuando se aceptan pagos | Demostrado (Verus) | pagar |
+| S5 Presupuesto sin pagos previos | Demostrado (Verus) | presupuestar |
+| T1 Lectura y guardado | Probado | t1 |
+| T2 Pagos simultaneos | Probado | t2 |
+| T3 La API usa el nucleo | Probado | t3 |
+| T4 Interfaz | Probado a mano | Recorrido del caso de estudio |
+
+Lo demostrado se refiere a las funciones del nucleo, no a la aplicacion completa.
+Limitaciones: sin inicio de sesion ni roles; no hay devoluciones de dinero.

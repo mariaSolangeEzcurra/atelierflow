@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-V=~/verus/verus-x86-linux/verus
-R=/workspaces/atelierflow
+V=${V:-$HOME/verus/verus-x86-linux/verus}
+R=${R:-/workspaces/atelierflow}
 
 mutar() {  # nombre, edicion del codigo, edicion de la especificacion (opcional)
   T=$(mktemp -d); cp -r $R/core $R/spec $T/
