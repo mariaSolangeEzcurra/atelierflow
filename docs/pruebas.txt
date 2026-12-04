@@ -1,46 +1,3 @@
-    Updating crates.io index
-     Locking 13 packages to highest compatible versions
-      Adding argon2 v0.5.3 (available: v0.6.0)
-      Adding base64ct v1.8.3
-      Adding blake2 v0.10.6
-      Adding block-buffer v0.10.4
-      Adding cpufeatures v0.2.17
-      Adding crypto-common v0.1.7
-      Adding digest v0.10.7
-      Adding generic-array v0.14.7 (available: v0.14.9)
-      Adding getrandom v0.2.17
-      Adding password-hash v0.5.0
-      Adding rand_core v0.6.4 (available: v0.10.1)
-      Adding subtle v2.6.1
-      Adding typenum v1.20.1
- Downloading crates ...
-  Downloaded crypto-common v0.1.7
-  Downloaded base64ct v1.8.3
-  Downloaded getrandom v0.2.17
-  Downloaded password-hash v0.5.0
-  Downloaded cpufeatures v0.2.17
-  Downloaded block-buffer v0.10.4
-  Downloaded generic-array v0.14.7
-  Downloaded subtle v2.6.1
-  Downloaded argon2 v0.5.3
-  Downloaded digest v0.10.7
-  Downloaded rand_core v0.6.4
-  Downloaded blake2 v0.10.6
-  Downloaded typenum v1.20.1
-   Compiling generic-array v0.14.7
-   Compiling typenum v1.20.1
-   Compiling subtle v2.6.1
-   Compiling getrandom v0.2.17
-   Compiling rand_core v0.6.4
-   Compiling base64ct v1.8.3
-   Compiling password-hash v0.5.0
-   Compiling crypto-common v0.1.7
-   Compiling block-buffer v0.10.4
-   Compiling digest v0.10.7
-   Compiling blake2 v0.10.6
-   Compiling cpufeatures v0.2.17
-   Compiling argon2 v0.5.3
-   Compiling atelierflow v0.1.0 (/workspaces/atelierflow/server)
 warning: function `main` is never used
    --> src/../../core/pedido.rs:240:4
     |
@@ -55,9 +12,9 @@ warning: function `main` is never used
 135 | fn main() {}
     |    ^^^^
 
-warning: `atelierflow` (lib test) generated 2 warnings (2 duplicates)
 warning: `atelierflow` (lib) generated 2 warnings
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.12s
+warning: `atelierflow` (lib test) generated 2 warnings (2 duplicates)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
      Running unittests src/lib.rs (target/debug/build/atelierflow/901b746716f4393d/out/atelierflow-901b746716f4393d)
 
 running 0 tests
@@ -75,7 +32,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test t11_sesiones_roles_citas_y_reportes ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.83s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.82s
 
      Running tests/frontera.rs (target/debug/build/atelierflow/28d032e4579231ec/out/frontera-28d032e4579231ec)
 
@@ -89,7 +46,7 @@ test t8_las_medidas_anteriores_se_conservan ... ok
 test t9_inventario_y_catalogo ... ok
 test t2_pagos_simultaneos_no_superan_el_total ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
 
    Doc-tests atelierflow
 
