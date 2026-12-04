@@ -70,6 +70,14 @@ pub open spec fn por_vencer(e: Estado, hoy: u32, entrega: u32) -> bool {
     abierto(e) && hoy <= entrega && entrega - hoy <= 7
 }
 
+// R11 y R12: cuando se puede anular un pago
+pub open spec fn anulacion_permitida(p: Pedido, monto: u64) -> bool {
+    &&& p.estado != Estado::Entregado && p.estado != Estado::Cancelado
+    &&& 0 < monto <= p.pagado
+    &&& (p.estado == Estado::Confeccion || p.estado == Estado::Pruebas
+         || p.estado == Estado::Terminado) ==> 2 * (p.pagado - monto) >= p.total
+}
+
 fn main() {}
 
 }

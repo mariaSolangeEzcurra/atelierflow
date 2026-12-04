@@ -195,6 +195,42 @@ function FormularioPedido({ cerrar, recargar }) {
   )
 }
 
+const CAMPOS = [['busto', 'Busto'], ['cintura', 'Cintura'], ['cadera', 'Cadera'], ['largo', 'Largo']]
+
+function Medidas({ lista, guardar }) {
+  const vacio = { busto: '', cintura: '', cadera: '', largo: '', notas: '' }
+  const [m, setM] = useState(vacio)
+  const enviarMedidas = async (e) => {
+    e.preventDefault()
+    const datos = { notas: m.notas }
+    CAMPOS.forEach(([k]) => { datos[k] = Number(m[k]) })
+    if (await guardar(datos)) setM(vacio)
+  }
+  return (
+    <div className="panel">
+      <h3>Medidas (cm)</h3>
+      <form className="form-pago" style={{ flexWrap: 'wrap' }} onSubmit={enviarMedidas}>
+        {CAMPOS.map(([k, texto]) => (
+          <input key={k} type="number" min="1" max="300" step="0.1" required placeholder={texto}
+            aria-label={texto} value={m[k]} onChange={(e) => setM({ ...m, [k]: e.target.value })} />
+        ))}
+        <input placeholder="Observaciones" aria-label="Observaciones" value={m.notas}
+          onChange={(e) => setM({ ...m, notas: e.target.value })} />
+        <button className="boton-principal">Guardar nueva versión</button>
+      </form>
+      <div className="historial">
+        {lista.map((v, i) => (
+          <div className="historial-item" key={i}>
+            <span>Versión {lista.length - i}<small>{v.fecha}{v.notas ? ' · ' + v.notas : ''}</small></span>
+            <strong>{CAMPOS.map(([k, texto]) => `${texto} ${v[k]}`).join(' · ')}</strong>
+          </div>
+        ))}
+      </div>
+      {lista.length === 0 && <p className="texto-suave">Aún no hay medidas registradas.</p>}
+    </div>
+  )
+}
+
 function DetallePedido({ pedido, cerrar, recargar }) {
   const [aviso, setAviso] = useState('')
   const [cargando, setCargando] = useState(false)
@@ -291,6 +327,8 @@ function DetallePedido({ pedido, cerrar, recargar }) {
             </div>
           </div>
 
+          <Medidas lista={pedido.medidas || []} guardar={(m) => hacer('medidas', m)} />
+
           <div className="panel">
             <h3>Fechas y entrega</h3>
             <div className="entrega-grid">
@@ -357,14 +395,20 @@ function DetallePedido({ pedido, cerrar, recargar }) {
             {historial.length > 0 ? (
               <div className="historial">
                 {historial.map((pago, i) => (
-                  <div className="historial-item" key={pago.id || i}>
-                    <span>Depósito {i + 1}<small>{pago.fecha || 'Fecha no disponible'}</small></span>
-                    <strong>{soles(pago.centimos ?? pago.monto)}</strong>
+                  <div className="historial-item" key={pago.id}>
+                    <span>Depósito {i + 1}{pago.anulado ? ' (anulado)' : ''}<small>{pago.fecha}</small></span>
+                    <strong style={pago.anulado ? { textDecoration: 'line-through' } : undefined}>{soles(pago.centimos)}</strong>
+                    {!pago.anulado && !cerrado && (
+                      <button className="boton-pequeno" disabled={cargando}
+                        onClick={() => window.confirm('¿Anular este pago?') && hacer(`pagos/${pago.id}/anular`, {})}>
+                        Anular
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="texto-suave">El historial detallado aparecerá cuando el backend proporcione los registros individuales de pagos.</p>
+              <p className="texto-suave">Todavía no hay pagos registrados.</p>
             )}
           </div>
         </section>

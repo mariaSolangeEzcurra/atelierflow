@@ -18,6 +18,9 @@
 | T4 Interfaz | Probado a mano | Recorrido del caso de estudio |
 | R8 Atrasado y por vencer | Demostrado (Verus) | plazo |
 | T6 Fecha de hoy y conversion de fechas | Probado | t6 |
+| R9, R10 Historial y anulacion unica | Probado | t2, t7 |
+| R11, R12 Cuando se puede anular | Demostrado (Verus) | anular |
+| R13 Versiones de medidas | Probado | t8 |
 
 Lo demostrado se refiere a las funciones del nucleo, no a la aplicacion completa.
 Limitaciones: sin inicio de sesion ni roles; no hay devoluciones de dinero.

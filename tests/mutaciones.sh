@@ -30,3 +30,6 @@ mutar "M8 se borra R3 en codigo y regla" 's/Estado::Entregado => p.pagado == p.t
 mutar "M9 atraso desde el mismo dia" 's/hoy > entrega;/hoy >= entrega;/'
 mutar "M10 aviso con 8 dias"           's/entrega - hoy <= 7;/entrega - hoy <= 8;/'
 mutar "M11 cerrados cuentan atraso"    's/Estado::Entregado | Estado::Cancelado => false/Estado::Cancelado => false/'
+mutar "M12 anular sin respetar el 50%" 's/resto >= p.total || resto >= p.total - resto,/true,/'
+mutar "M13 anular en pedidos cerrados"  's/Estado::Cancelado | Estado::Entregado => false/Estado::Cancelado => false/'
+mutar "M14 anular no descuenta"         's/pagado: resto }/pagado: p.pagado }/'

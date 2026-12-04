@@ -17,6 +17,11 @@ Cualquier estado antes de Entregado -> Cancelado
 - R6: Se puede cancelar en cualquier momento antes de la entrega.
 - R7: Un pedido Entregado o Cancelado ya no cambia de estado.
 - R8: Todo pedido nuevo tiene fecha de entrega. Está atrasado desde el día siguiente a esa fecha; está por vencer si faltan 7 días o menos. Los pedidos Entregados o Cancelados no cuentan. Los pedidos anteriores a R8 quedan sin fecha.
+- R9: Cada pago queda en el historial con fecha y monto.
+- R10: Un pago se anula una sola vez y queda registrado como anulado.
+- R11: No se anula en pedidos Entregados o Cancelados.
+- R12: Desde Confeccion no se anula si quedaria menos del 50 % pagado.
+- R13: Cada cambio de medidas crea una version nueva; no se editan ni borran.
 
 ## Decisiones de la autora
 | Pregunta | Decisión |

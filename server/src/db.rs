@@ -30,6 +30,28 @@ pub struct Fila {
     pub fecha_entrega: Option<String>,
     pub atrasado: bool,
     pub por_vencer: bool,
+    pub pagos: Vec<Pago>,
+    pub medidas: Vec<Medida>,
+}
+
+#[derive(Serialize)]
+pub struct Pago {
+    pub id: i64,
+    pub centimos: u64,
+    pub fecha: String,
+    pub anulado: bool,
+}
+
+#[derive(Serialize, serde::Deserialize)]
+pub struct Medida {
+    #[serde(default)]
+    pub fecha: String,
+    pub busto: f64,
+    pub cintura: f64,
+    pub cadera: f64,
+    pub largo: f64,
+    #[serde(default)]
+    pub notas: String,
 }
 
 pub fn abrir(ruta: &str) -> rusqlite::Result<Connection> {
@@ -49,6 +71,23 @@ pub fn abrir(ruta: &str) -> rusqlite::Result<Connection> {
     if c.prepare("SELECT fecha_entrega FROM pedidos LIMIT 1").is_err() {
         c.execute_batch("ALTER TABLE pedidos ADD COLUMN fecha_entrega TEXT;")?;
     }
+    c.execute_batch(
+        "CREATE TABLE IF NOT EXISTS pagos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pedido_id INTEGER NOT NULL REFERENCES pedidos(id),
+            centimos INTEGER NOT NULL CHECK (centimos > 0),
+            fecha TEXT NOT NULL,
+            anulado INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS medidas (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pedido_id INTEGER NOT NULL REFERENCES pedidos(id),
+            fecha TEXT NOT NULL,
+            busto REAL NOT NULL, cintura REAL NOT NULL,
+            cadera REAL NOT NULL, largo REAL NOT NULL,
+            notas TEXT NOT NULL
+        );",
+    )?;
     Ok(c)
 }
 
@@ -57,6 +96,31 @@ pub fn fecha_valida(c: &Connection, fecha: &str) -> rusqlite::Result<bool> {
 }
 
 pub fn leer(c: &Connection, id: i64) -> rusqlite::Result<Fila> {
+    let mut f = leer_pedido(c, id)?;
+    let mut s = c.prepare("SELECT id, centimos, fecha, anulado FROM pagos WHERE pedido_id = ?1 ORDER BY id")?;
+    f.pagos = s
+        .query_map([id], |r| Ok(Pago {
+            id: r.get(0)?,
+            centimos: r.get::<_, i64>(1)? as u64,
+            fecha: r.get(2)?,
+            anulado: r.get(3)?,
+        }))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut s = c.prepare("SELECT fecha, busto, cintura, cadera, largo, notas FROM medidas WHERE pedido_id = ?1 ORDER BY id DESC")?;
+    f.medidas = s
+        .query_map([id], |r| Ok(Medida {
+            fecha: r.get(0)?,
+            busto: r.get(1)?,
+            cintura: r.get(2)?,
+            cadera: r.get(3)?,
+            largo: r.get(4)?,
+            notas: r.get(5)?,
+        }))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(f)
+}
+
+fn leer_pedido(c: &Connection, id: i64) -> rusqlite::Result<Fila> {
     // T6: la fecha de hoy (Peru) sale del reloj del sistema
     c.query_row(
         "SELECT id, clienta, telefono, vestido, estado, total, pagado, fecha_entrega,
@@ -83,6 +147,8 @@ pub fn leer(c: &Connection, id: i64) -> rusqlite::Result<Fila> {
                 fecha_entrega: r.get(7)?,
                 atrasado,
                 por_vencer,
+                pagos: Vec::new(),
+                medidas: Vec::new(),
             })
         },
     )
@@ -119,6 +185,18 @@ impl From<rusqlite::Error> for Fallo {
     }
 }
 
+fn estado_actual(f: &Fila) -> Result<Pedido, Fallo> {
+    let estado = estado_de(&f.estado).ok_or(Fallo::Rechazado)?;
+    Ok(Pedido { estado, total: f.total, pagado: f.pagado })
+}
+
+fn guardar(c: &Connection, id: i64, p: Pedido) -> rusqlite::Result<usize> {
+    c.execute(
+        "UPDATE pedidos SET estado = ?1, total = ?2, pagado = ?3 WHERE id = ?4",
+        params![nombre_de(p.estado), p.total as i64, p.pagado as i64, id],
+    )
+}
+
 // T2: leer, decidir y guardar en una sola transaccion
 pub fn aplicar(
     c: &mut Connection,
@@ -126,15 +204,56 @@ pub fn aplicar(
     operacion: impl FnOnce(Pedido) -> Option<Pedido>,
 ) -> Result<Fila, Fallo> {
     let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let f = leer(&tx, id)?;
-    let estado = estado_de(&f.estado).ok_or(Fallo::Rechazado)?;
-    let nuevo = operacion(Pedido { estado, total: f.total, pagado: f.pagado })
-        .ok_or(Fallo::Rechazado)?;
-    tx.execute(
-        "UPDATE pedidos SET estado = ?1, total = ?2, pagado = ?3 WHERE id = ?4",
-        params![nombre_de(nuevo.estado), nuevo.total as i64, nuevo.pagado as i64, id],
-    )?;
-    let guardado = leer(&tx, id)?;
+    let actual = estado_actual(&leer(&tx, id)?)?;
+    let nuevo = operacion(actual).ok_or(Fallo::Rechazado)?;
+    guardar(&tx, id, nuevo)?;
+    let fila = leer(&tx, id)?;
     tx.commit()?;
-    Ok(guardado)
+    Ok(fila)
+}
+
+// R9: el pago y su registro se guardan juntos
+pub fn pagar(c: &mut Connection, id: i64, centimos: u64) -> Result<Fila, Fallo> {
+    let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let actual = estado_actual(&leer(&tx, id)?)?;
+    let nuevo = nucleo::pagar(actual, centimos).ok_or(Fallo::Rechazado)?;
+    guardar(&tx, id, nuevo)?;
+    tx.execute(
+        "INSERT INTO pagos (pedido_id, centimos, fecha) VALUES (?1, ?2, datetime('now', '-5 hours'))",
+        params![id, centimos as i64],
+    )?;
+    let fila = leer(&tx, id)?;
+    tx.commit()?;
+    Ok(fila)
+}
+
+// R10, R11, R12
+pub fn anular_pago(c: &mut Connection, id: i64, pago: i64) -> Result<Fila, Fallo> {
+    let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let actual = estado_actual(&leer(&tx, id)?)?;
+    let (centimos, anulado): (i64, bool) = tx.query_row(
+        "SELECT centimos, anulado FROM pagos WHERE id = ?1 AND pedido_id = ?2",
+        params![pago, id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    if anulado {
+        return Err(Fallo::Rechazado);
+    }
+    let nuevo = nucleo::anular(actual, centimos as u64).ok_or(Fallo::Rechazado)?;
+    guardar(&tx, id, nuevo)?;
+    tx.execute("UPDATE pagos SET anulado = 1 WHERE id = ?1", [pago])?;
+    let fila = leer(&tx, id)?;
+    tx.commit()?;
+    Ok(fila)
+}
+
+// R13: solo se agregan versiones; no hay edicion ni borrado
+pub fn agregar_medidas(c: &Connection, id: i64, m: &Medida) -> Result<Fila, Fallo> {
+    leer(c, id)?;
+    c.execute(
+        "INSERT INTO medidas (pedido_id, fecha, busto, cintura, cadera, largo, notas)
+         VALUES (?1, datetime('now', '-5 hours'), ?2, ?3, ?4, ?5, ?6)",
+        params![id, m.busto, m.cintura, m.cadera, m.largo, m.notas.trim()],
+    )?;
+    Ok(leer(c, id)?)
 }

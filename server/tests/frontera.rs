@@ -1,4 +1,4 @@
-use atelierflow::{api, db, nucleo};
+use atelierflow::{api, db};
 use axum::{body::Body, http::Request, Router};
 use serde_json::{json, Value};
 use tower::ServiceExt;
@@ -36,13 +36,15 @@ fn t2_pagos_simultaneos_no_superan_el_total() {
             let ruta = ruta.clone();
             std::thread::spawn(move || {
                 let mut c = db::abrir(&ruta).unwrap();
-                db::aplicar(&mut c, id, |p| nucleo::pagar(p, 100)).is_ok()
+                db::pagar(&mut c, id, 100).is_ok()
             })
         })
         .collect();
     let aceptados = hilos.into_iter().map(|h| h.join().unwrap()).filter(|ok| *ok).count();
     assert_eq!(aceptados, 10);
-    assert_eq!(db::leer(&c, id).unwrap().pagado, 1000);
+    let f = db::leer(&c, id).unwrap();
+    assert_eq!(f.pagado, 1000);
+    assert_eq!(f.pagos.iter().map(|p| p.centimos).sum::<u64>(), 1000);
 }
 
 #[tokio::test]
@@ -88,4 +90,36 @@ fn t6_atrasos_segun_la_fecha_de_hoy() {
     assert_eq!(ver("2099-01-01"), (false, false));
     assert!(!db::fecha_valida(&c, "2026-02-30").unwrap());
     assert!(!db::fecha_valida(&c, "manana").unwrap());
+}
+
+#[tokio::test]
+async fn t7_historial_y_anulacion() {
+    let app = api::rutas(db::abrir(":memory:").unwrap());
+    let nuevo = json!({"clienta": "Ana", "telefono": "999", "vestido": "Novia", "fecha_entrega": "2030-01-01"});
+    post(&app, "/api/pedidos", nuevo).await;
+    for e in ["Diseno", "Medidas", "Presupuesto"] {
+        post(&app, "/api/pedidos/1/avanzar", json!({ "estado": e })).await;
+    }
+    post(&app, "/api/pedidos/1/presupuestar", json!({"centimos": 1000})).await;
+    for m in [500, 200] {
+        assert_eq!(post(&app, "/api/pedidos/1/pagar", json!({ "centimos": m })).await, 200);
+    }
+    post(&app, "/api/pedidos/1/avanzar", json!({"estado": "Confeccion"})).await;
+    let anular = |n: u32| format!("/api/pedidos/1/pagos/{n}/anular");
+    assert_eq!(post(&app, &anular(1), json!({})).await, 409); // R12
+    assert_eq!(post(&app, &anular(2), json!({})).await, 200); // R10
+    assert_eq!(post(&app, &anular(2), json!({})).await, 409); // R10: una sola vez
+    assert_eq!(post(&app, &anular(99), json!({})).await, 404);
+}
+
+#[test]
+fn t8_las_medidas_anteriores_se_conservan() {
+    let c = db::abrir(":memory:").unwrap();
+    let id = db::crear(&c, "Ana", "999", "Novia", "2030-01-01").unwrap().id;
+    let medida = |busto: f64| db::Medida {
+        fecha: String::new(), busto, cintura: 70.0, cadera: 95.0, largo: 140.0, notas: String::new(),
+    };
+    db::agregar_medidas(&c, id, &medida(90.0)).ok().unwrap();
+    let f = db::agregar_medidas(&c, id, &medida(92.0)).ok().unwrap();
+    assert_eq!(f.medidas.iter().map(|m| m.busto).collect::<Vec<_>>(), vec![92.0, 90.0]);
 }

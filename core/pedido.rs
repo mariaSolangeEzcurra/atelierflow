@@ -92,6 +92,34 @@ pub fn plazo(e: Estado, hoy: u32, entrega: u32) -> (r: (bool, bool))
     (tarde, pronto)
 }
 
+// R11, R12
+pub fn anular(p: Pedido, monto: u64) -> (r: Option<Pedido>)
+    ensures
+        r.is_some() <==> anulacion_permitida(p, monto),
+        r.is_some() ==> r.unwrap().pagado == p.pagado - monto
+            && r.unwrap().total == p.total && r.unwrap().estado == p.estado,
+        pedido_valido(p) && r.is_some() ==> pedido_valido(r.unwrap()),
+{
+    let anulable = match p.estado {
+        Estado::Cancelado | Estado::Entregado => false,
+        _ => true,
+    };
+    if !(anulable && monto > 0 && monto <= p.pagado) {
+        return None;
+    }
+    let resto = p.pagado - monto;
+    let mitad = match p.estado {
+        Estado::Confeccion | Estado::Pruebas | Estado::Terminado =>
+            resto >= p.total || resto >= p.total - resto,
+        _ => true,
+    };
+    if mitad {
+        Some(Pedido { estado: p.estado, total: p.total, pagado: resto })
+    } else {
+        None
+    }
+}
+
 fn main() {}
 
 }
